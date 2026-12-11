@@ -20,7 +20,7 @@ docker-tests = ["docker"]
 docker = ["dep:bollard", "dep:futures-util", "dep:tar"]
 
 [dependencies]
-bollard = { version = "0.21.1", default-features = false, features = ["pipe"], optional = true }
+bollard = { version = "0.22.0", default-features = false, features = ["pipe"], optional = true }
 cryptoki = "0.12.1"
 dbus-secret-service-keyring-store = { version = "1.0.1", features = ["crypto-rust"] }
 futures-util = { version = "0.3.34", optional = true }
