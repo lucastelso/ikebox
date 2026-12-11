@@ -7,6 +7,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- `serde_json` 1.0.157, which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650
+  and RUSTSEC-2026-0659 (a stack overflow on deeply nested input among
+  them). Ikebox parses JSON from its own processes and the user's profiles.
+  `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked releases.
+
+### Changed
+
+- The Docker client library (`bollard`) moves to 0.22, together with the
+  other Rust dependency updates of pull request #31. Stopping an engine
+  that is already stopped is still a no-op.
+
 ## [1.1.0] - 2026-11-26
 
 ### Added
