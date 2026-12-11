@@ -2637,3 +2637,28 @@ distributions), `test:native` and `npm run check` pass.
   so the release engine did not move with the new build script). Published
   on 2026-11-26 as the latest release; the public API answers `v1.1.0`.
 - The program to 1.1.0 is complete.
+
+## 2026-12-10: dependency maintenance
+
+### Step 67: serde_json advisories and the Dependabot backlog
+
+- The Rust CI job went red on `main` and on the three open Dependabot pull
+  requests (#29 to #31). The `advisory-not-detected` warnings at the end of
+  the log were not the cause. cargo-deny failed on three new advisories
+  against `serde_json` 1.0.154 (RUSTSEC-2026-0649, -0650, -0659) and on
+  yanked `serde`, `serde_core`, `serde_derive` 1.0.229 and
+  `pin-project-lite` 0.2.17. The weekly run had failed since 2026-12-07.
+- `serde_json` now requires 1.0.157 in core, proto and helper, and the
+  yanked crates were updated in the lockfile.
+- Pull request #31 (the Rust group) is merged into this branch. Its
+  `bollard` 0.22 changed two calls: `inspect_image` takes options, and
+  `stop_container` returns `StopContainerResult`. An HTTP 304 ("already
+  stopped") is now `Ok(AlreadyStopped)`, so the `is_not_modified` helper
+  is gone and `stop` stays idempotent.
+- The same update moved `glib-macros` to 0.22, which drops
+  `proc-macro-error`. Its cargo-deny exception (RUSTSEC-2024-0370) is
+  removed; the one for `paste` (RUSTSEC-2024-0436) is still needed.
+- Checks: `npm run check`, clippy and tests in both builds, `cargo deny
+  check` with no warnings, `test:docker` and `test:engine`: all green.
+- After the merge, #29 and #30 only need a rebase.
+
