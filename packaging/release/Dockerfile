@@ -4,7 +4,7 @@
 # runs on distributions with the same or a newer glibc, and the .deb declares
 # the libraries with their Ubuntu/Debian names (e.g. libayatana-appindicator3-1).
 # Used by scripts/build-release.sh; CI will use the same path.
-FROM ubuntu:22.04@sha256:9abcaffc92a5279fff3a6a41635c0800ea33e528425fb389658806476e7defde
+FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 
 ARG RUST_VERSION=1.100.0
 # Every download below is pinned by SHA-256 here (audit P4), not checked
