@@ -14,10 +14,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use bollard::Docker;
+use bollard::container::StopContainerResult;
 use bollard::errors::Error as BollardError;
 use bollard::query_parameters::{
     BuildImageOptionsBuilder, CreateContainerOptionsBuilder, InspectContainerOptions,
-    LogsOptionsBuilder, RemoveContainerOptionsBuilder, StartContainerOptions,
+    InspectImageOptions, LogsOptionsBuilder, RemoveContainerOptionsBuilder, StartContainerOptions,
     StopContainerOptionsBuilder,
 };
 use futures_util::StreamExt;
@@ -67,7 +68,11 @@ impl DockerEngine {
     /// # Errors
     /// Docker errors other than "not found".
     pub async fn image_present(&self, tag: &str) -> Result<bool, EngineError> {
-        match self.docker.inspect_image(tag).await {
+        match self
+            .docker
+            .inspect_image(tag, None::<InspectImageOptions>)
+            .await
+        {
             Ok(_) => Ok(true),
             Err(e) if is_not_found(&e) => Ok(false),
             Err(e) => Err(e.into()),
@@ -161,8 +166,10 @@ impl DockerEngine {
             .t(STOP_TIMEOUT_SECS)
             .build();
         match self.docker.stop_container(name, Some(options)).await {
-            Ok(()) => debug!(name, "engine stopped"),
-            Err(e) if is_not_found(&e) || is_not_modified(&e) => {}
+            Ok(StopContainerResult::Stopped) => debug!(name, "engine stopped"),
+            // Since bollard 0.22, "already stopped" (HTTP 304) is a success.
+            Ok(StopContainerResult::AlreadyStopped) => {}
+            Err(e) if is_not_found(&e) => {}
             Err(e) => return Err(e.into()),
         }
         let options = RemoveContainerOptionsBuilder::default().force(true).build();
@@ -380,16 +387,6 @@ fn is_not_found(e: &BollardError) -> bool {
         e,
         BollardError::DockerResponseServerError {
             status_code: 404,
-            ..
-        }
-    )
-}
-
-fn is_not_modified(e: &BollardError) -> bool {
-    matches!(
-        e,
-        BollardError::DockerResponseServerError {
-            status_code: 304,
             ..
         }
     )
