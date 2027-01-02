@@ -23,6 +23,9 @@ export const commands = {
 	 *  Edits the profile's credentials without connecting (ADR-0034): stores the
 	 *  typed ones now (an empty field keeps what is stored) and sets which are
 	 *  asked at every connection, which leave the keyring at once.
+	 * 
+	 *  Not while connecting: a connection that remembers stores, at its end, what
+	 *  it read at its start, and would undo this.
 	 */
 	saveCredentials: (profileId: string, credentials: CredentialsInput, askEveryTime: CredentialField[], options?: InvokeOptions) => typedError<null, UiError>(__TAURI_INVOKE("save_credentials", { profileId, credentials, askEveryTime }, options)),
 	/**

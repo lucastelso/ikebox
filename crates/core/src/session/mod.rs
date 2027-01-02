@@ -252,8 +252,9 @@ pub fn anonymizer_for(profile: &Profile, user: Option<&str>) -> Anonymizer {
 
 /// Connects like [`connect`] and, only once the tunnel is up, stores the
 /// credentials in `store` (audit P2: a mistyped password must not end up in
-/// the keyring), except what is asked at every connection. Storing happens after the connection, so its failure does
-/// not undo it: it comes back as the second value (`None` without a store).
+/// the keyring), except what is asked at every connection. Storing happens
+/// after the connection, so its failure does not undo it: it comes back as the
+/// second value (`None` without a store).
 ///
 /// # Errors
 /// The same as [`connect`]; nothing is stored then.

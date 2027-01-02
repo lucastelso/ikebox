@@ -194,13 +194,26 @@ fn status_of(
 /// Edits the profile's credentials without connecting (ADR-0034): stores the
 /// typed ones now (an empty field keeps what is stored) and sets which are
 /// asked at every connection, which leave the keyring at once.
+///
+/// Not while connecting: a connection that remembers stores, at its end, what
+/// it read at its start, and would undo this.
 #[tauri::command]
 #[specta::specta]
 pub async fn save_credentials(
+    lock: tauri::State<'_, ConnectionLock>,
     profile_id: String,
     credentials: CredentialsInput,
     ask_every_time: Vec<CredentialField>,
 ) -> Result<(), UiError> {
+    let Ok(_guard) = lock.0.try_lock() else {
+        return Err(UiError::new(
+            UiErrorKind::Busy,
+            tr!(
+                "Wait for the current operation to finish.",
+                "Aguarde a operação em andamento terminar."
+            ),
+        ));
+    };
     blocking(move || {
         let profile = load_profile(&profile_id)?;
         let keyring = KeyringStore::new().ok();
