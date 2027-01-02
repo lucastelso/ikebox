@@ -392,6 +392,25 @@ and does IKEv2 only. FortiOS 7.4 has engineering support until 11 May 2027
 | 3 | CLI-only and servers | ADR-0033: the CLI-only build documented and checked in CI without WebKit or Node; the example polkit rule for a group, tested with the real polkit; the CLI's refusal message points to it | ✅ (step 65) |
 | 4 | Release 1.1.0 | [release.md](release.md), every suite and the seven distributions, packages updated from 1.0.0; **1.1.0 built, signed and attested by CI and published on 2026-11-26** | ✅ (step 66) |
 
+## Ikebox 1.2.0 (decided on 2027-01-02)
+
+Goal: change an expired password without registering the VPN again, without
+loosening how credentials are kept.
+
+| Topic | Maintainer decision |
+|---|---|
+| Where to edit | A key button on the connection screen and on each profile |
+| Ask every time | One checkbox for each credential |
+| Saving | Two buttons: "Save" (now, unchecked) and "Save and connect" (only if the gateway accepts) |
+| Version | 1.2.0: new and compatible; profiles, keyring and network component keep their formats |
+
+| Phase | Delivery | Status |
+|---|---|---|
+| 0 | CI and release build working again (`field-offset`, AppImage plugin, Tauri CLI) | ✅ (step 68) |
+| 1 | A gateway that goes silent after the password is explained | ✅ (step 69) |
+| 2 | [ADR-0034](adr/0034-edit-credentials-and-ask-every-time.md): edit the credentials, ask every time | ✅ (step 70) |
+| 3 | Release 1.2.0 | in progress |
+
 ## After 1.0
 
 Not promised, in no particular order:
