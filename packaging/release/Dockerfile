@@ -45,16 +45,18 @@ RUN set -eu; \
     rm "$file"; \
     node --version
 
-# AppImage tools. Left to itself, Tauri downloads them on the first bundle,
-# unpinned, one of them from linuxdeploy-plugin-appimage's moving
-# "continuous" tag. They are placed in Tauri's cache here, under the names
-# the Tauri CLI looks for, so it never downloads them; build-release.sh
-# fails if the cache holds anything else after the bundle. The linuxdeploy
-# version (07333c6) is the one hard-coded in the Tauri CLI: when an update
-# of @tauri-apps/cli changes it, the bundle downloads a new file and that
-# check stops the build. Tauri zeroes the AppImage magic bytes (offset 8) of
-# linuxdeploy after downloading it, so it can run in a container without
-# binfmt; the same is done here, and the result is checked too.
+# AppImage tools. Left to itself, Tauri downloads them on the first
+# bundle, unpinned, one of them from linuxdeploy-plugin-appimage's moving
+# "continuous" tag, whose file changes and breaks a pinned hash: here it
+# comes from that project's latest dated release instead. They are placed
+# in Tauri's cache here, under the names the Tauri CLI looks for, so it
+# never downloads them; build-release.sh fails if the cache holds anything
+# else after the bundle. The linuxdeploy version (07333c6) is the one
+# hard-coded in the Tauri CLI: when an update of @tauri-apps/cli changes
+# it, the bundle downloads a new file and that check stops the build.
+# Tauri zeroes the AppImage magic bytes (offset 8) of linuxdeploy after
+# downloading it, so it can run in a container without binfmt; the same is
+# done here, and the result is checked too.
 ARG TAURI_TOOLS=/root/.cache/tauri
 RUN set -eu; \
     mkdir -p "$TAURI_TOOLS"; cd "$TAURI_TOOLS"; \
@@ -66,8 +68,8 @@ RUN set -eu; \
         https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64 \
         f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f; \
     fetch linuxdeploy-plugin-appimage.AppImage \
-        https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage \
-        49d6a17160675a6bd1781699aae6bdf7692d98552e02a3671d2183d10547842e; \
+        https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage \
+        992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3; \
     printf '\0\0\0' | dd of=linuxdeploy-07333c6-x86_64.AppImage bs=1 seek=8 conv=notrunc status=none; \
     echo "bd9521cd5ff3ca351fecb78cd9b236a4e37b3621014ac05cac0c2d767ffa0474  linuxdeploy-07333c6-x86_64.AppImage" | sha256sum -c -; \
     chmod 0755 ./*; \
