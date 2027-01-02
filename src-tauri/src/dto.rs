@@ -383,6 +383,9 @@ pub enum UiErrorKind {
     Preflight,
     /// The negotiation failed (message = likely cause).
     Negotiation,
+    /// The negotiation failed because of a credential, or most likely did:
+    /// the UI offers to edit them.
+    Credentials,
     /// A credential is missing.
     MissingCredentials,
     /// Profile missing or invalid.
@@ -464,7 +467,11 @@ impl From<SessionError> for UiError {
                     .collect(),
             },
             SessionError::Negotiation { kind, detail } => Self {
-                kind: UiErrorKind::Negotiation,
+                kind: if kind.is_credential() {
+                    UiErrorKind::Credentials
+                } else {
+                    UiErrorKind::Negotiation
+                },
                 message: capitalize(&kind.to_string()),
                 details: vec![format!("charon: {detail}")],
             },
@@ -641,9 +648,24 @@ mod tests {
             kind: FailureKind::XauthCredentials,
             detail: "establishing CHILD_SA failed".into(),
         });
-        assert_eq!(ui.kind, UiErrorKind::Negotiation);
+        assert_eq!(ui.kind, UiErrorKind::Credentials);
         assert_eq!(ui.message, "Wrong XAuth username or password");
         assert_eq!(ui.details, ["charon: establishing CHILD_SA failed"]);
+        // Typed, not guessed from the text: "phase 1" is also in the message
+        // about proposals, which no credential fixes, and "XAuth" is not in
+        // the one about EAP.
+        for (kind, expected) in [
+            (FailureKind::EapCredentials, UiErrorKind::Credentials),
+            (FailureKind::XauthNoReply, UiErrorKind::Credentials),
+            (FailureKind::IkeProposals, UiErrorKind::Negotiation),
+            (FailureKind::Unreachable, UiErrorKind::Negotiation),
+        ] {
+            let ui = UiError::from(SessionError::Negotiation {
+                kind,
+                detail: String::new(),
+            });
+            assert_eq!(ui.kind, expected, "{kind:?}");
+        }
     }
 
     #[test]

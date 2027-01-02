@@ -601,6 +601,20 @@ gw=${GW[ikev1-main-psk]}
 expect_failure v1-main-bad-psk "psk=wrong-psk" "rejected phase 1 authentication" \
     gateway="$gw" version=1 method=psk remote_ts=192.0.2.0/24 \
     ike=aes256-sha256-modp2048 esp=aes256-sha256
+# A gateway that goes silent instead of refusing the username or password: not
+# the same as one that never answered.
+connect_args=(--timeout 8)
+expect_failure v1-aggr-silent-xauth "psk=ikebox-test-psk
+xauth-user=usuario.teste
+xauth-password=wrong" "got the XAuth username and password but did not confirm them" \
+    gateway="${GW[silent-xauth]}" version=1 aggressive=yes method=psk-xauth encap=yes \
+    local_id=keyid:grupo-teste ike=aes256-sha1-modp1024 esp=aes256-sha1-modp1024 \
+    remote_ts=192.0.2.0/24
+expect_failure v1-unreachable "$XAUTH" "the gateway did not answer" \
+    gateway=192.0.2.250 version=1 aggressive=yes method=psk-xauth \
+    local_id=keyid:grupo-teste ike=aes256-sha1-modp1024 esp=aes256-sha1-modp1024 \
+    remote_ts=192.0.2.0/24
+connect_args=()
 gw=${GW[ikev2-eap]}
 eap=(gateway="$gw" version=2 method=eap remote_id=gw.ikebox.test ca="$CA"
     ike=aes256-sha256-modp2048 esp=aes256-sha256 remote_ts=192.0.2.0/24)

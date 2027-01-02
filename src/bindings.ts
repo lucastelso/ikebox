@@ -706,6 +706,11 @@ export type UiErrorKind =
 "preflight" | 
 /**  The negotiation failed (message = likely cause). */
 "negotiation" | 
+/**
+ *  The negotiation failed because of a credential, or most likely did:
+ *  the UI offers to edit them.
+ */
+"credentials" | 
 /**  A credential is missing. */
 "missingCredentials" | 
 /**  Profile missing or invalid. */

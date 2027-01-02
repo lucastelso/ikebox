@@ -5,9 +5,7 @@ import { useT } from '@/i18n';
 
 /** Errors solved by entering the credentials again. */
 export function isCredentialError(error: UiError): boolean {
-  if (error.kind === 'missingCredentials') return true;
-  if (error.kind !== 'negotiation') return false;
-  return /XAuth|PSK|fase 1|phase 1/i.test(error.message);
+  return error.kind === 'missingCredentials' || error.kind === 'credentials';
 }
 
 /** Errors solved by installing or updating the network component. */

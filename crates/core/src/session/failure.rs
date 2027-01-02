@@ -11,6 +11,11 @@
 //! | ESP/PFS proposals         | `received NO_PROPOSAL_CHOSEN` after the IKE_SA     |
 //! | Gateway unreachable       | `retransmit … of request` + `not established after`|
 //!
+//! A gateway may also go silent instead of refusing the username or password
+//! (6.1.0, a test gateway behind `tests/modes/silent_gateway.py`): the last
+//! lines are `generating TRANSACTION response … [ HASH CPRP(X_USER X_PWD) ]`
+//! and the packet going out, and no `XAuth authentication of` ever comes.
+//!
 //! IKEv2 lines from strongSwan 6.1.0 against the mode test gateways
 //! (`npm run test:modes`, phase 6):
 //!
@@ -53,6 +58,9 @@ pub enum FailureKind {
     PskOrGroupId,
     /// Wrong XAuth username or password.
     XauthCredentials,
+    /// The gateway got the XAuth username and password and never said whether
+    /// it accepts them: some just go silent instead of refusing them.
+    XauthNoReply,
     /// No IKE proposal (phase 1) accepted by the gateway.
     IkeProposals,
     /// No ESP proposal (phase 2) accepted: algorithms or DH group (PFS).
@@ -76,6 +84,18 @@ pub enum FailureKind {
     Unknown,
 }
 
+impl FailureKind {
+    /// Is it fixed by entering a credential again (PSK, username or
+    /// password)? The app then offers to edit them.
+    #[must_use]
+    pub fn is_credential(self) -> bool {
+        matches!(
+            self,
+            Self::PskOrGroupId | Self::XauthCredentials | Self::XauthNoReply | Self::EapCredentials
+        )
+    }
+}
+
 impl fmt::Display for FailureKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
@@ -90,6 +110,14 @@ impl fmt::Display for FailureKind {
             Self::XauthCredentials => crate::tr!(
                 "wrong XAuth username or password",
                 "usuário ou senha XAuth incorretos"
+            ),
+            Self::XauthNoReply => crate::tr!(
+                "the gateway got the XAuth username and password but did not confirm them: \
+                 this usually means a wrong or expired password; check it before trying \
+                 again, as repeated attempts may lock the account",
+                "o gateway recebeu o usuário e a senha XAuth, mas não os confirmou: isso \
+                 costuma ser senha errada ou vencida; confira antes de tentar de novo, \
+                 porque insistir pode bloquear a conta"
             ),
             Self::IkeProposals => crate::tr!(
                 "the gateway accepted none of the phase 1 proposals (ike.proposals: \
@@ -185,12 +213,20 @@ pub fn diagnose<S: AsRef<str>>(lines: &[S], auth: ProfileAuth) -> FailureKind {
     let mut ike_established = false;
     let mut retransmits = false;
     let mut timed_out = false;
+    let mut xauth_pending = false;
     for line in lines.iter().map(AsRef::as_ref) {
         if line.contains("IKE_SA") && line.contains("established between") {
             ike_established = true;
         }
-        if line.contains("XAuth authentication of") && line.contains("failed") {
-            return FailureKind::XauthCredentials;
+        if line.contains("XAuth authentication of") {
+            if line.contains("failed") {
+                return FailureKind::XauthCredentials;
+            }
+            xauth_pending = false;
+        }
+        // The username and password went out; the gateway's verdict is next.
+        if line.contains("generating TRANSACTION response") && line.contains("CPRP(X_") {
+            xauth_pending = true;
         }
         if line.contains("EAP-MS-CHAPv2 failed")
             || (line.contains("EAP method") && line.contains("failed"))
@@ -237,7 +273,11 @@ pub fn diagnose<S: AsRef<str>>(lines: &[S], auth: ProfileAuth) -> FailureKind {
             timed_out = true;
         }
     }
-    if !ike_established && (retransmits || timed_out) {
+    // No other line tells this case apart: while it waits for the verdict
+    // charon has nothing to retransmit, and the log just stops.
+    if !ike_established && xauth_pending {
+        FailureKind::XauthNoReply
+    } else if !ike_established && (retransmits || timed_out) {
         FailureKind::Unreachable
     } else {
         FailureKind::Unknown
@@ -278,6 +318,18 @@ mod tests {
         "retransmit 1 of request message ID 0, seq 1",
         "retransmit 2 of request message ID 0, seq 1",
         "establishing CHILD_SA 'rede-teste' not established after 25000ms",
+    ];
+
+    // Real lines from charon 6.1.0: the gateway never answers the XAuth reply.
+    const XAUTH_SEM_RESPOSTA: &[&str] = &[
+        "initiating Aggressive Mode IKE_SA v1-aggr-silent-xauth[1] to 172.17.0.12",
+        "generating AGGRESSIVE request 0 [ SA KE No ID V V V V V ]",
+        "parsed AGGRESSIVE response 0 [ SA KE No ID V V V V NAT-D NAT-D HASH ]",
+        "received XAuth vendor ID",
+        "generating AGGRESSIVE request 0 [ HASH NAT-D NAT-D ]",
+        "parsed TRANSACTION request 4148215866 [ HASH CPRQ(X_USER X_PWD) ]",
+        "generating TRANSACTION response 4148215866 [ HASH CPRP(X_USER X_PWD) ]",
+        "sending packet: from 172.17.0.13[4500] to 172.17.0.12[4500] (92 bytes)",
     ];
 
     // Real lines from charon 6.1.0 in IKEv2 (the modes' test gateways).
@@ -429,6 +481,27 @@ mod tests {
             diagnose(INALCANCAVEL, ProfileAuth::Psk),
             FailureKind::Unreachable
         );
+    }
+
+    #[test]
+    fn a_gateway_silent_after_the_password_is_not_unreachable() {
+        assert_eq!(
+            diagnose(XAUTH_SEM_RESPOSTA, ProfileAuth::Psk),
+            FailureKind::XauthNoReply
+        );
+        // The same start, but the verdict came and something else failed.
+        let accepted = [XAUTH_SEM_RESPOSTA, PROPOSTA_ESP].concat();
+        assert_eq!(
+            diagnose(&accepted, ProfileAuth::Psk),
+            FailureKind::EspProposals
+        );
+        let refused = [XAUTH_SEM_RESPOSTA, SENHA_ERRADA].concat();
+        assert_eq!(
+            diagnose(&refused, ProfileAuth::Psk),
+            FailureKind::XauthCredentials
+        );
+        assert!(FailureKind::XauthNoReply.is_credential());
+        assert!(!FailureKind::Unreachable.is_credential());
     }
 
     #[test]

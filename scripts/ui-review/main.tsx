@@ -96,7 +96,7 @@ const checks = [
 ];
 
 const negotiationError = {
-  kind: 'negotiation',
+  kind: 'credentials',
   message: L(
     'The gateway rejected phase 1 authentication: check the group PSK and the group id (auth.local_id; on FortiGate/Cisco it is usually keyid:<group-name>)',
     'O gateway recusou a autenticação da fase 1: confira a PSK do grupo e o id do grupo (auth.local_id; em FortiGate/Cisco costuma ser keyid:<nome-do-grupo>)',

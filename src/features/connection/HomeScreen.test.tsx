@@ -353,7 +353,7 @@ describe('HomeScreen', () => {
   it('shows the likely cause and offers to fix the credentials', async () => {
     mockBackend({
       connectError: {
-        kind: 'negotiation',
+        kind: 'credentials',
         message: 'Wrong XAuth username or password',
         details: ['charon: establishing CHILD_SA failed'],
       },
