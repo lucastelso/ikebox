@@ -9,6 +9,12 @@
       "../target/licenses": "licenses"
     },
     "linux": {
+      "appimage": {
+        "files": {
+          "/usr/share/common-licenses": "../target/appimage-licenses/common-licenses",
+          "/usr/share/doc": "../target/appimage-licenses/doc"
+        }
+      },
       "deb": {
         "files": {
           "/usr/bin/ikebox-cli": "../target/cli-assets/ikebox-cli",

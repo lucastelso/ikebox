@@ -45,6 +45,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The embedded engine has OpenSSL 3.5.10 and musl 1.2.6-r5, with Alpine's
   security updates (1.1.0 had 3.5.9-r1 and 1.2.6-r3). The corresponding
   source attached to the release is now checked against the engine.
+- The AppImage gets Ubuntu's security updates for every library it carries.
+  The ones that came in the base image of the build, such as Kerberos
+  (`libkrb5`), stayed in the version of that image.
 
 ### Licensing
 
@@ -55,6 +58,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   now, and every algorithm is still there. The engine's license folder gains
   the notices of strongSwan's MIT, BSD and RSA files, and the build refuses
   code with such terms.
+- **The source of the libraries in the AppImage** (GTK, WebKitGTK and the
+  others, most of them under the LGPL) is attached to the release, in
+  `ikebox-1.2.0-appimage-sources.tar`, and the AppImage carries the texts of
+  their licenses. The `.deb` and the `.rpm` use the distribution's libraries.
+- The AppImage runtime is a fixed release, checked by its hash, and no longer
+  whatever the AppImage project had published on the day of the build.
 
 ### Changed
 
