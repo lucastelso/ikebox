@@ -6,20 +6,20 @@
 
 ## Where we are
 
-- **Ikebox 1.1.0 is out** (2026-11-26), built, signed and attested by CI,
-  at [github.com/lucastelso/ikebox/releases](https://github.com/lucastelso/ikebox/releases):
-  the README for FortiGate users moved off SSL-VPN and FortiToken codes, the
-  engine built without Docker ([ADR-0032](adr/0032-engine-build-without-docker.md)),
-  the command line without the desktop app and an opt-in polkit rule for
-  servers ([ADR-0033](adr/0033-cli-only-and-servers.md)).
+- **Ikebox 1.2.0 is being released** (steps 68 to 71): the stored credentials
+  can be edited and each one asked at every connection
+  ([ADR-0034](adr/0034-edit-credentials-and-ask-every-time.md)), and a
+  gateway that goes silent after a wrong password is explained. The latest
+  published release is **1.1.0** (2026-11-26), at
+  [github.com/lucastelso/ikebox/releases](https://github.com/lucastelso/ikebox/releases).
 - **Programs behind us:** the post-0.2.0 program, the program to 1.0.0 and
   the [program to 1.1.0](roadmap.md#program-to-110-decided-on-2026-11-25)
   (phases 0 to 4, steps 63 to 66).
-- **Maintenance (step 67, 2026-12-10):** `serde_json` 1.0.157 for three
-  RustSec advisories, the Rust Dependabot group (#31, with `bollard` 0.22)
-  and one cargo-deny exception fewer. The Dependabot pull requests #29 and
-  #30 are rebased and merged after it.
-- **Next:** nothing is planned yet. Candidates are in
+- **Held back on purpose:** `@tauri-apps/cli` stays at 2.12.6 (step 68). The
+  Dependabot pull requests #35, #38, #40, #43 and #46 are open and wait for
+  after the release, as do strongSwan 6.2.0 (#27) and OpenSSL 3.5.10 in the
+  host build (#28).
+- **Next:** nothing else is planned. Candidates are in
   [roadmap → After 1.0](roadmap.md#after-10), among them the XAuth second
   round (a code by email or SMS), which waits for an anonymized gateway log.
   A patch release follows [release.md](release.md).

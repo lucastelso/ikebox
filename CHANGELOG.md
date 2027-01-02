@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-02
+
 ### Added
 
 - **Edit the stored credentials**

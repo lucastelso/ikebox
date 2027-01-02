@@ -2662,3 +2662,87 @@ distributions), `test:native` and `npm run check` pass.
   check` with no warnings, `test:docker` and `test:engine`: all green.
 - After the merge, #29 and #30 only need a rebase.
 
+## 2027-01-02: Ikebox 1.2.0
+
+The maintainer's VPN password changed, and the only way to give Ikebox the
+new one was to delete the VPN and register it again. The error on the way
+had also looked like a network problem.
+
+### Step 68: what kept CI and the release from building
+
+- **`field-offset` 0.3.6 was yanked** and cargo-deny failed on `main`:
+  0.3.8 (#41).
+- **The AppImage plugin came from a moving tag.** `linuxdeploy-plugin-appimage`
+  was pinned by SHA-256 but downloaded from `continuous`, whose file had
+  changed. It now comes from that project's dated release
+  `1-alpha-20250213-1`.
+- **`@tauri-apps/cli` 2.13.0 (#30) had undone the pinning**, and only a full
+  package build showed it: it looks for the AppImage tools in other folders
+  of its cache, ignored the pinned ones and downloaded them again. The check
+  after the bundle stopped the build, as designed. It also puts a prebuilt
+  GStreamer plugin in the deb and the rpm, for audio and video over
+  `asset://`, which Ikebox does not use. The CLI is back to 2.12.6, which
+  built 1.1.0, and Dependabot no longer proposes it: an update has to change
+  the pinned tools with it (#45).
+- The AppImage was opened in a container with a virtual display, next to the
+  published 1.1.0 one: the same screen. One difference, from the GTK crates
+  updated in step 67 and not from the packaging: without the
+  `shared-mime-info` database the new one stops at a missing icon. GTK
+  itself depends on that package, so a desktop has it; a minimal container
+  does not.
+- CI does not build the packages on a pull request, only once a week: a
+  change in the packaging tools needs `npm run release:build` before the
+  merge.
+
+### Step 69: a gateway that goes silent after the password
+
+- `test:modes` has a relay that drops what the gateway sends once it has
+  the XAuth answer (`tests/modes/silent_gateway.py`). **The first rule,
+  written from what the code suggested, never matched:** after that silence
+  charon logs no retransmission and no timeout, only the answer it sent. The
+  rule now comes from those captured lines: the XAuth answer went out, and
+  neither a result nor an IKE_SA followed (`FailureKind::XauthNoReply`).
+- The message says the password is probably wrong or expired, and that
+  repeated attempts may lock the account. "The gateway did not answer" stays
+  for one that never did.
+- "Enter credentials" follows the kind of error (`UiErrorKind::Credentials`),
+  not words in its text: it was missing after a wrong EAP password and
+  showed up after a proposal error (#42).
+- Not confirmed on the maintainer's gateway, and not worth a wrong password
+  on purpose: the editing below works whatever the message says.
+
+### Step 70: editing the credentials, and asking every time
+
+- [ADR-0034](adr/0034-edit-credentials-and-ask-every-time.md) (#44): a key
+  button next to **Connect** and on each profile, "Save" and "Save and
+  connect", and "Ask every time" for each typed credential; `secrets ask` in
+  the CLI.
+- **Three flaws found on the way:**
+  - A profile with its certificate on a token asked for a `.p12` file as
+    well, and never counted the token's certificate as stored, so the app
+    could not connect with it. `credentials_status` had no test for it; now
+    it does.
+  - Saving while a connection was starting was undone at its end, when it
+    stored what it had read at its start. Saving takes the connection's lock.
+  - Editing another profile with a VPN up changed the selected profile, and
+    the top of the screen would have named the wrong VPN.
+- `test:docker` covers the promise of "Save and connect": a wrong password
+  leaves the stored one in place, and the right one replaces it.
+
+### Step 71: the 1.2.0 release gate
+
+- On the release commit, all green: `npm run check`, `test:engine`,
+  `test:docker`, `test:cli`, `test:native`, `test:systemd`, `test:modes`,
+  `test:packaging`, `test:compat` (seven distributions), `test:engine-host`
+  (Fedora, Ubuntu, Arch), `test:cli-only` and `check-reproducible.sh`.
+- A build of the three packages, with no tool downloaded and no private data
+  inside, upgraded the published 1.1.0 ones on the seven distributions, with
+  the network component still managed by the package.
+- The suites ran in three parallel groups, after `test:native`, which
+  rewrites the engine the others use: about 15 minutes instead of 30.
+  `test:engine`, `test:docker`, `test:cli` and `test:engine-host` share the
+  computer's ports, and `test:modes`, `test:systemd` and `test:compat` share
+  container names: each of those groups runs in order.
+- A worktree inside `target/` cannot run the interface tests: the Vite
+  configuration ignores every path with `target/` in it ("Cannot find module
+  '/src/test/setup.ts'"). They ran in a worktree elsewhere.
