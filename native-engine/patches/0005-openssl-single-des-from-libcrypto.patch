@@ -1,0 +1,223 @@
+Ikebox: single DES from libcrypto, so the engine does without strongSwan's
+des plugin (ADR-0035).
+
+The des plugin is Eric Young's DES library under its original SSLeay
+license: an advertising clause, and terms that may not be replaced by the
+GPL. It cannot go into an executable distributed under the GPL version 3.
+OpenSSL 3 carries the same cipher under Apache-2.0, but EVP reaches it only
+through the legacy provider, which a static build cannot load (patch 0003).
+The low-level functions of libcrypto need no provider: this crypter uses
+them for DES-CBC (old IKE gateways) and DES-ECB (EAP-MSCHAPv2).
+
+--- a/src/libstrongswan/plugins/openssl/openssl_plugin.c
++++ b/src/libstrongswan/plugins/openssl/openssl_plugin.c
+@@ -387,6 +387,10 @@
+ 			 * fails at runtime. MD4 comes from strongSwan's md4 plugin. */
+ #ifndef OPENSSL_NO_DES
+ 			PLUGIN_PROVIDE(CRYPTER, ENCR_3DES, 24),
++			/* Ikebox (ADR-0035): single DES through libcrypto's own
++			 * functions, not the legacy provider (openssl_crypter.c). */
++			PLUGIN_PROVIDE(CRYPTER, ENCR_DES, 8),
++			PLUGIN_PROVIDE(CRYPTER, ENCR_DES_ECB, 8),
+ #endif
+ 			PLUGIN_PROVIDE(CRYPTER, ENCR_NULL, 0),
+ 		/* hashers */
+--- a/src/libstrongswan/plugins/openssl/openssl_crypter.c
++++ b/src/libstrongswan/plugins/openssl/openssl_crypter.c
+@@ -14,9 +14,15 @@
+  * for more details.
+  */
+ 
++/* Ikebox (ADR-0035): the DES_* functions below are deprecated, not removed. */
++#define OPENSSL_SUPPRESS_DEPRECATED
++
+ #include "openssl_crypter.h"
+ 
+ #include <openssl/evp.h>
++#ifndef OPENSSL_NO_DES
++#include <openssl/des.h>
++#endif
+ 
+ typedef struct private_openssl_crypter_t private_openssl_crypter_t;
+ 
+@@ -200,6 +206,166 @@
+ 	free(this);
+ }
+ 
++#ifndef OPENSSL_NO_DES
++
++/*
++ * Ikebox (ADR-0035): single DES with libcrypto's low-level functions.
++ *
++ * EVP only has it in OpenSSL 3's legacy provider, a loadable module that the
++ * static engine cannot load. libcrypto itself still has the cipher, and with
++ * it the engine does without strongSwan's des plugin.
++ */
++
++typedef struct private_des_crypter_t private_des_crypter_t;
++
++/**
++ * Private data of the single DES crypter
++ */
++struct private_des_crypter_t {
++
++	/**
++	 * Public part of this class.
++	 */
++	openssl_crypter_t public;
++
++	/**
++	 * Expanded key
++	 */
++	DES_key_schedule ks;
++
++	/**
++	 * TRUE for ENCR_DES_ECB, FALSE for ENCR_DES (CBC)
++	 */
++	bool ecb;
++};
++
++/**
++ * Do the actual en/decryption with single DES
++ */
++static bool des_crypt(private_des_crypter_t *this, chunk_t data, chunk_t iv,
++					  chunk_t *dst, int enc)
++{
++	DES_cblock block, ivec;
++	u_char *out;
++	size_t i;
++
++	if (data.len % sizeof(DES_cblock) ||
++		(!this->ecb && iv.len != sizeof(ivec)))
++	{
++		return FALSE;
++	}
++	out = data.ptr;
++	if (dst)
++	{
++		*dst = chunk_alloc(data.len);
++		out = dst->ptr;
++	}
++	if (this->ecb)
++	{
++		for (i = 0; i < data.len; i += sizeof(block))
++		{
++			memcpy(block, data.ptr + i, sizeof(block));
++			DES_ecb_encrypt(&block, &block, &this->ks, enc);
++			memcpy(out + i, block, sizeof(block));
++		}
++		memwipe(block, sizeof(block));
++	}
++	else
++	{
++		/* works in place, and updates the IV it gets */
++		memcpy(ivec, iv.ptr, sizeof(ivec));
++		DES_ncbc_encrypt(data.ptr, out, data.len, &this->ks, &ivec, enc);
++	}
++	return TRUE;
++}
++
++METHOD(crypter_t, des_decrypt, bool,
++	private_des_crypter_t *this, chunk_t data, chunk_t iv, chunk_t *dst)
++{
++	return des_crypt(this, data, iv, dst, DES_DECRYPT);
++}
++
++METHOD(crypter_t, des_encrypt, bool,
++	private_des_crypter_t *this, chunk_t data, chunk_t iv, chunk_t *dst)
++{
++	return des_crypt(this, data, iv, dst, DES_ENCRYPT);
++}
++
++METHOD(crypter_t, des_get_block_size, size_t,
++	private_des_crypter_t *this)
++{
++	return sizeof(DES_cblock);
++}
++
++METHOD(crypter_t, des_get_iv_size, size_t,
++	private_des_crypter_t *this)
++{
++	return this->ecb ? 0 : sizeof(DES_cblock);
++}
++
++METHOD(crypter_t, des_get_key_size, size_t,
++	private_des_crypter_t *this)
++{
++	return sizeof(DES_cblock);
++}
++
++METHOD(crypter_t, des_set_key, bool,
++	private_des_crypter_t *this, chunk_t key)
++{
++	DES_cblock block;
++
++	if (key.len != sizeof(block))
++	{
++		return FALSE;
++	}
++	memcpy(block, key.ptr, sizeof(block));
++	/* IKE and MSCHAPv2 derive the key: neither its parity bits nor the list
++	 * of weak keys is a reason to refuse it */
++	DES_set_key_unchecked(&block, &this->ks);
++	memwipe(block, sizeof(block));
++	return TRUE;
++}
++
++METHOD(crypter_t, des_destroy, void,
++	private_des_crypter_t *this)
++{
++	memwipe(&this->ks, sizeof(this->ks));
++	free(this);
++}
++
++/**
++ * Create a single DES crypter, for ENCR_DES and ENCR_DES_ECB
++ */
++static openssl_crypter_t *des_crypter_create(encryption_algorithm_t algo,
++											 size_t key_size)
++{
++	private_des_crypter_t *this;
++
++	if (key_size != 0 && key_size != sizeof(DES_cblock))
++	{
++		return NULL;
++	}
++
++	INIT(this,
++		.public = {
++			.crypter = {
++				.encrypt = _des_encrypt,
++				.decrypt = _des_decrypt,
++				.get_block_size = _des_get_block_size,
++				.get_iv_size = _des_get_iv_size,
++				.get_key_size = _des_get_key_size,
++				.set_key = _des_set_key,
++				.destroy = _des_destroy,
++			},
++		},
++		.ecb = algo == ENCR_DES_ECB,
++	);
++
++	return &this->public;
++}
++
++#endif /* OPENSSL_NO_DES */
++
+ /*
+  * Described in header
+  */
+@@ -209,6 +375,13 @@
+ 	private_openssl_crypter_t *this;
+ 	size_t nonce_size = 0;
+ 
++#ifndef OPENSSL_NO_DES
++	if (algo == ENCR_DES || algo == ENCR_DES_ECB)
++	{
++		return des_crypter_create(algo, key_size);
++	}
++#endif
++
+ 	INIT(this,
+ 		.public = {
+ 			.crypter = {

@@ -50,6 +50,10 @@ GPL version 3, compatible with Apache-2.0; the app itself is GPL-3.0-or-later
 already. The engine carries the OpenSSL license text, and the sources
 archive the OpenSSL release with Alpine's packaging.
 
+**Updated in 1.2.0 (2027-01-02):** the terms of the des plugin, listed above
+as "permissive", do not allow distribution under the GPL. The plugin is out
+of the engine, and the build refuses such code (ADR-0035).
+
 ## Consequences
 
 - Any redistributed version, modified or not, must keep the source code

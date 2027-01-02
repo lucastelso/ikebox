@@ -2762,3 +2762,23 @@ had also looked like a network problem.
   - The sources archive of 1.1.0 has the same flaw, smaller: Alpine's
     packaging of OpenSSL 3.5.9-r0 for an engine with 3.5.9-r1.
   - The network component CI built was the one built here, byte for byte.
+
+### Step 72: the licenses of what the packages carry
+
+- The maintainer asked for a review of the strongSwan in the packages before
+  launching 1.2.0. **The release waited for the result:** the engine compiled
+  strongSwan's `des` plugin, whose SSLeay license cannot be distributed under
+  the GPL ([ADR-0035](adr/0035-no-code-the-gpl-cannot-carry.md)). It had been
+  there since 1.0.0.
+- **Single DES comes from OpenSSL now** (patch `0005`, libcrypto's low-level
+  functions). Checked with a build of the old and one of the new engine with
+  strongSwan's `test-vectors` plugin: the same algorithms on both, all the
+  vectors pass. Those for DES are one block long, so `test:modes` gained
+  connections with 3DES and with DES in phase 1, against Debian's strongSwan.
+- The build reads which files were compiled and refuses terms like those of
+  the plugin; it also writes the notices of the files under MIT, BSD and RSA
+  terms. Scanning the headers by hand had found 6 MIT files; the build found
+  several more, whose MIT notice comes after a GPL one.
+- A rehearsal of the release failed because strongSwan's server did not
+  answer, and the build blamed the SHA-256 of a file that was not there.
+  Downloads are retried now, and the error names the address.

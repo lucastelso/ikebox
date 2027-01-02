@@ -63,6 +63,9 @@ component_ok() {
         ! grep -q '^musl=' <<<"$info"; then
         fail "$name: the engine BUILDINFO does not record the static build (linkage, openssl, musl)"
     fi
+    # Code whose license the GPL cannot carry stays out (ADR-0035).
+    ! grep -qE '^configure=.*--enable-des( |$)' <<<"$info" ||
+        fail "$name: the engine was built with strongSwan's des plugin (ADR-0035)"
     ok "$name: network component intact ($(grep -h '^version=' "$net/VERSION"), strongSwan with the patches, static: OpenSSL $(sed -n 's/^openssl=\([^ ]*\).*/\1/p' <<<"$info"), musl $(sed -n 's/^musl=\([^ ]*\).*/\1/p' <<<"$info"))"
 }
 
@@ -72,7 +75,7 @@ licenses_ok() {
     for f in LICENSE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES.txt; do
         [[ -s $dir/$f ]] || fail "$name: licenses/$f missing"
     done
-    [[ -s $dir/engine/strongswan/COPYING && -s $dir/engine/openssl/LICENSE.txt &&
+    [[ -s $dir/engine/strongswan/COPYING && -s $dir/engine/strongswan/NOTICES.txt && -s $dir/engine/openssl/LICENSE.txt &&
         -n $(find "$dir/engine/musl" -type f -print -quit) ]] ||
         fail "$name: the strongSwan, OpenSSL or musl license texts are missing"
     ok "$name: license texts (project, $(grep -m1 -oE '^[0-9]+ components' "$dir/THIRD_PARTY_LICENSES.txt"), strongSwan, OpenSSL, musl)"

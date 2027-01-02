@@ -6,7 +6,7 @@
 # One test gateway per mode (tests/modes/gateways/*.conf, Debian's strongSwan
 # in the engine test image); the scenarios are in tests/modes/inside.sh:
 #
-#   - IKEv1 main mode + group PSK + XAuth (split and full tunnel);
+#   - IKEv1 main mode + group PSK + XAuth (split and full tunnel; 3DES and DES);
 #   - IKEv1 main mode + PSK only (with and without a virtual IP);
 #   - IKEv1 aggressive mode + group PSK only;
 #   - IKEv2 + PSK (gateway identity, PFS on rekey, full tunnel, no VIP);

@@ -28,7 +28,11 @@ The patches:
 - `0003`: the openssl plugin does not announce the legacy-provider
   algorithms, which a static build cannot run (ADR-0027);
 - `0004`: keys held by an ssh-agent (smartcards and tokens), through a
-  socket chosen by root (ADR-0029).
+  socket chosen by root (ADR-0029);
+- `0005`: single DES through libcrypto's own functions, in place of
+  strongSwan's des plugin, whose license the GPL cannot carry (ADR-0035).
+
+They are under the project's license, GPL-3.0-or-later.
 
 ## Building
 
@@ -51,6 +55,8 @@ What every build guarantees, in the builder and on a host:
 - every patch applies, or the build stops;
 - musl, not glibc (a static glibc would break name resolution), and charon
   static-pie with full RELRO, BIND_NOW and a non-executable stack;
+- no compiled strongSwan file has terms the GPL cannot carry, and the notices
+  of the ones that are not only GPL go into `NOTICES.txt` (ADR-0035);
 - deterministic tarballs. Only the builder is reproducible byte for byte:
   a host build uses another compiler and musl.
 
@@ -81,7 +87,7 @@ weekly upstream watch says so). charon depends on **nothing** of the
 computer it runs on besides the kernel.
 
 Included plugins: kernel-netlink, socket-default, vici, updown,
-xauth-generic, unity, nonce, random, drbg, aes, des, sha1, sha2, md5, md4,
-hmac, gcm, chapoly, curve25519, openssl (RSA, ECDSA, MODP and ECP groups),
+xauth-generic, unity, nonce, random, drbg, aes, sha1, sha2, md5, md4, hmac,
+gcm, chapoly, curve25519, openssl (RSA, ECDSA, MODP and ECP groups, 3DES, DES),
 pem, pkcs1, pkcs8, x509, pubkey, eap-identity, eap-mschapv2, agent and
 sshkey; kdf in 6.x.

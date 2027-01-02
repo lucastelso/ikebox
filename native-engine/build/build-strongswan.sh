@@ -117,7 +117,11 @@ fetch_file() {
         [[ ! -f $dest ]] || { printf '%s\n' "$dest"; return; }
     fi
     log "downloading $from"
-    curl -sSfL --proto '=https' --tlsv1.2 -o "$dest" "$from"
+    # To a name of its own first: a download cut short is never taken for
+    # the file on the next run.
+    curl -sSfL --proto '=https' --tlsv1.2 --connect-timeout 30 --retry 5 --retry-all-errors \
+        -o "$dest.part" "$from" || die "could not download $from"
+    mv "$dest.part" "$dest"
     printf '%s\n' "$dest"
 }
 
@@ -388,12 +392,14 @@ configure_flags=(
     --enable-ikev1 --enable-ikev2
     --enable-kernel-netlink --enable-socket-default
     --enable-nonce --enable-random --enable-drbg
-    --enable-aes --enable-des --enable-sha1 --enable-sha2 --enable-md5 --enable-hmac
+    --enable-aes --enable-sha1 --enable-sha2 --enable-md5 --enable-hmac
     --enable-gcm --enable-chapoly --enable-curve25519
-    # OpenSSL (ADR-0027): RSA, ECDSA, the MODP and ECP DH groups. It replaces
-    # GMP. The symmetric plugins above load first and keep their algorithms;
-    # single DES and MD4 stay in strongSwan's own plugins (OpenSSL 3 has them
-    # only in its legacy provider, which a static build cannot load).
+    # OpenSSL (ADR-0027): RSA, ECDSA, the MODP and ECP DH groups, 3DES and,
+    # with patch 0005, single DES: strongSwan's des plugin cannot be shipped
+    # under the GPL (ADR-0035). It replaces GMP. The symmetric plugins above
+    # load first and keep their algorithms; MD4 stays in strongSwan's own
+    # plugin (OpenSSL 3 has it only in its legacy provider, which a static
+    # build cannot load).
     --enable-openssl
     # charon runs without root with ambient capabilities (ADR-0028): it must
     # see them (capget, no libcap), or it disables its sockets and netlink.
@@ -401,7 +407,7 @@ configure_flags=(
     --enable-pem --enable-pkcs1 --enable-pkcs8 --enable-x509 --enable-pubkey
     --enable-xauth-generic --enable-updown --enable-unity
     # IKEv2 + EAP-MSCHAPv2 (ADR-0023): the EAP identity exchange, MSCHAPv2
-    # itself and the MD4 hash it needs (DES is already above).
+    # itself and the MD4 hash it needs (DES comes from OpenSSL).
     --enable-eap-identity --enable-eap-mschapv2 --enable-md4
     # Smartcards and tokens (ADR-0029): charon asks the person's process to
     # sign over the ssh-agent protocol (agent), which sends keys in the SSH
@@ -463,9 +469,61 @@ rmdir "$root/sbin"
 rm -rf "${root:?}/libexec/ipsec/_updown" "${root:?}/libexec/ipsec/xfrmi" \
     "${root:?}/share/strongswan" "${root:?}/etc/swanctl" "${root:?}/etc/strongswan.d/swanctl.conf"
 
-# Compliance (ADR-0017): license texts of strongSwan, OpenSSL and musl.
+# Compliance (ADR-0017, ADR-0035): license texts of strongSwan, OpenSSL and
+# musl, and the notices of the strongSwan files that came with other terms
+# (MIT, BSD, RSA), which must go with the binary. The files are the ones that
+# were compiled, from automake's dependency lists: a source with an
+# advertising clause among them, which the GPL does not allow, stops the build.
 mkdir -p "$root/share/licenses/strongswan"
 cp "$SRC/COPYING" "$SRC/LICENSE" "$root/share/licenses/strongswan/"
+python3 - "$SRC" >"$root/share/licenses/strongswan/NOTICES.txt" <<'PY' || die "license notices"
+import pathlib
+import re
+import sys
+
+src = pathlib.Path(sys.argv[1]).resolve()
+compiled = set()
+for dep in src.glob("src/**/.deps/*.P*o"):
+    # The paths inside are relative to the directory make ran in.
+    base = dep.parent.parent
+    while not (base / "Makefile").is_file():
+        base = base.parent
+    for word in dep.read_text().replace("\\\n", " ").split():
+        if not word.endswith(":") and (base / word).is_file():
+            path = (base / word).resolve()
+            if src in path.parents:
+                compiled.add(path)
+if len(compiled) < 300:
+    sys.exit(f"only {len(compiled)} compiled files found in the dependency lists")
+
+comment = re.compile(r"/\*.*?\*/", re.S)
+others = re.compile(
+    "Permission is hereby granted, free of charge"
+    "|Redistribution and use in source and binary forms"
+    "|RSA Data Security"
+)
+notices = {}
+refused = []
+for path in sorted(compiled):
+    text = path.read_text(errors="replace")
+    name = str(path.relative_to(src))
+    flat = " ".join(re.sub(r"[*/#]+", " ", text).split())
+    if re.search("advertising materials|another distribution licen[cs]e", flat):
+        refused.append(name)
+    for block in comment.findall(text):
+        if others.search(" ".join(block.replace("*", " ").split())):
+            notices.setdefault(block, []).append(name)
+if refused:
+    sys.exit("not distributable under the GPL (ADR-0035): " + ", ".join(refused))
+
+print("strongSwan is under the GNU General Public License, version 2 or later")
+print("(LICENSE and COPYING in this directory). These files of it, compiled into")
+print("charon, also came with the notices below.")
+for block, names in sorted(notices.items(), key=lambda item: item[1]):
+    print("\n" + "-" * 72)
+    print("\n".join(names) + "\n")
+    print(block)
+PY
 cp -R "$licenses/openssl" "$licenses/musl" "$root/share/licenses/"
 
 # What went in, for BUILDINFO. In the builder (and on any Alpine), the
