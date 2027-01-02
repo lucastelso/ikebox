@@ -33,6 +33,9 @@ export function App() {
   const t = useT();
   const [view, setView] = useState<View>('connection');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  // Profile whose credentials the connection screen opens to edit.
+  const [editCredentialsOf, setEditCredentialsOf] = useState<string | null>(null);
+  const editOpened = useCallback(() => setEditCredentialsOf(null), []);
   // Changes on every import so the screens reload the list.
   const [revision, setRevision] = useState(0);
 
@@ -65,11 +68,23 @@ export function App() {
     <div className="flex h-full flex-col">
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {view === 'connection' && (
-          <HomeScreen key={revision} onImport={() => setView('profiles')} />
+          <HomeScreen
+            key={revision}
+            onImport={() => setView('profiles')}
+            editCredentialsOf={editCredentialsOf}
+            onEditOpened={editOpened}
+          />
         )}
         {view === 'profiles' && (
           <Page>
-            <ProfilesScreen key={revision} onImport={() => void chooseFile()} />
+            <ProfilesScreen
+              key={revision}
+              onImport={() => void chooseFile()}
+              onEditCredentials={(profileId) => {
+                setEditCredentialsOf(profileId);
+                setView('connection');
+              }}
+            />
           </Page>
         )}
         {view === 'system' && (

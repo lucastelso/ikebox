@@ -16,8 +16,8 @@ repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 here="$repo/scripts/ui-review"
 out="$repo/target/ui-review"
 readonly PORT=4173
-ALL=(first-use idle credentials credentials-cert connecting connected error outdated profiles profile-open system editor editor-problems editor-eap)
-NARROW=(idle connected error system profile-open)
+ALL=(first-use idle credentials credentials-cert credentials-ask credentials-edit credentials-edit-ask connecting connected error outdated profiles profile-open system editor editor-problems editor-eap)
+NARROW=(idle connected error system profile-open credentials-edit-ask)
 if (($# > 0)); then ALL=("$@"); NARROW=("$@"); fi
 
 command -v firefox >/dev/null || { echo "firefox is required" >&2; exit 1; }

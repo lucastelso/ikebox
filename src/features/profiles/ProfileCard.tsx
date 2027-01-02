@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { commands, type ProfileDetails, type ProfileSummary } from '@/bindings';
 import { Button } from '@/components/ui/button';
@@ -17,14 +17,16 @@ function Row({ label, value }: { label: string; value: string | undefined }) {
   );
 }
 
-/** A profile in the list: summary, details on demand, export and delete. */
+/** A profile in the list: summary, details on demand and its actions. */
 export function ProfileCard({
   profile,
+  onCredentials,
   onEdit,
   onExport,
   onDelete,
 }: {
   profile: ProfileSummary;
+  onCredentials: () => void;
   onEdit: () => void;
   onExport: () => void;
   onDelete: () => void;
@@ -65,6 +67,14 @@ export function ProfileCard({
             <SecurityBadge level={profile.security} className="mt-1.5" />
           </span>
         </button>
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={onCredentials}
+          aria-label={t.credentials(profile.name)}
+        >
+          <KeyRound />
+        </Button>
         <Button
           size="icon"
           variant="ghost"

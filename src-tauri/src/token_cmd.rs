@@ -11,7 +11,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ikebox_core::profiles::{CredentialKind, ProfileStore};
 use ikebox_core::secrets::{
-    Credentials, KeyringStore, TokenCertificate, TokenError, default_module, list_certificates,
+    AskStore, Credentials, KeyringStore, TokenCertificate, TokenError, default_module,
+    list_certificates,
 };
 use ikebox_core::tr;
 use secrecy::SecretString;
@@ -225,10 +226,11 @@ pub async fn remember_token_certificate(
             .map_err(|why| UiError::new(UiErrorKind::Profile, why.clone()))?;
         let summary = ClientCertSummary::from(info);
         let reference = chosen.reference.to_json().map_err(|e| token_error(&e))?;
-        let mut creds = Credentials::load(&store, &profile)?;
+        let ask = AskStore::open_default()?.load(&profile)?;
+        let mut creds = Credentials::load(&store, &profile, &ask)?;
         creds.set(CredentialKind::ClientCert, SecretString::from(chosen.cert_pem));
         creds.set(CredentialKind::TokenKey, SecretString::from(reference));
-        creds.save(&store, &profile)?;
+        creds.save(&store, &profile, &ask)?;
         Ok(summary)
     })
     .await

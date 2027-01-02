@@ -20,6 +20,12 @@ export const commands = {
 	 */
 	credentialsStatus: (profileId: string, options?: InvokeOptions) => typedError<CredentialsStatus, UiError>(__TAURI_INVOKE("credentials_status", { profileId }, options)),
 	/**
+	 *  Edits the profile's credentials without connecting (ADR-0034): stores the
+	 *  typed ones now (an empty field keeps what is stored) and sets which are
+	 *  asked at every connection, which leave the keyring at once.
+	 */
+	saveCredentials: (profileId: string, credentials: CredentialsInput, askEveryTime: CredentialField[], options?: InvokeOptions) => typedError<null, UiError>(__TAURI_INVOKE("save_credentials", { profileId, credentials, askEveryTime }, options)),
+	/**
 	 *  Connects the profile. The typed credentials complete (or replace) the
 	 *  stored ones; with `remember`, they go to the keyring. Progress arrives
 	 *  through the [`SessionUpdate`] event.
@@ -327,6 +333,11 @@ export type CredentialsStatus = {
 	required: CredentialField[],
 	/**  Fields already in the keyring. */
 	stored: CredentialField[],
+	/**
+	 *  Fields asked at every connection by the person's choice (ADR-0034):
+	 *  never stored.
+	 */
+	askEveryTime: CredentialField[],
 	/**  Stored username (XAuth or EAP), masked (e.g. `us***lo`). */
 	maskedUser: string | null,
 	/**  Is the system keyring available ("remember" possible)? */

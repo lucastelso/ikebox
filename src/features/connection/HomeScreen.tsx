@@ -8,8 +8,16 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
-import { type CredentialField, type CredentialsInput, commands, type UiError } from '@/bindings';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import {
+  type CredentialField,
+  type CredentialsInput,
+  type CredentialsStatus,
+  commands,
+  type ProfileSummary,
+  type UiError,
+} from '@/bindings';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -34,8 +42,12 @@ import { useConnection } from './useConnection';
 import { useProfiles } from './useProfiles';
 
 interface DialogState {
+  /** Not always the selected one: another VPN may be connected. */
+  profile: ProfileSummary;
+  /** To edit the credentials, or to type the missing ones and connect. */
+  editing: boolean;
   fields: CredentialField[];
-  keyringAvailable: boolean;
+  status: CredentialsStatus;
 }
 
 /** Color of the top of the screen (see `.hero` in index.css). */
@@ -55,29 +67,36 @@ const TONE_ICON: Record<Tone, typeof Shield> = {
 };
 
 /** Main screen: the top colored by the state, the main action and the details. */
-export function HomeScreen({ onImport }: { onImport?: () => void }) {
+export function HomeScreen({
+  onImport,
+  editCredentialsOf = null,
+  onEditOpened,
+}: {
+  onImport?: () => void;
+  /** Opens with the credentials of this profile to edit (from Profiles). */
+  editCredentialsOf?: string | null;
+  onEditOpened?: () => void;
+}) {
   const t = useT();
   const { list, error: listError, selected, select } = useProfiles();
   const { state, connect, disconnect, dismissError } = useConnection();
   const component = useComponent();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [localError, setLocalError] = useState<UiError | null>(null);
-  // Days until the client certificate of the selected profile expires, when
-  // it is 30 or fewer (ADR-0024); null otherwise.
-  const [certDays, setCertDays] = useState<number | null>(null);
+  // Days until the client certificate of each profile expires, when it is 30
+  // or fewer (ADR-0024); null otherwise.
+  const [certDaysOf, setCertDaysOf] = useState<Record<string, number | null>>({});
+  const checkCertificate = useCallback(async (profileId: string) => {
+    const result = await commands.credentialsStatus(profileId);
+    const cert = result.status === 'ok' ? result.data.clientCertificate : null;
+    const days = cert && cert.daysLeft <= 30 ? cert.daysLeft : null;
+    setCertDaysOf((all) => ({ ...all, [profileId]: days }));
+  }, []);
   const selectedId = selected?.id;
   useEffect(() => {
-    setCertDays(null);
-    if (!selectedId) return;
-    let cancelled = false;
-    void commands.credentialsStatus(selectedId).then((result) => {
-      const cert = result.status === 'ok' ? result.data.clientCertificate : null;
-      if (!cancelled && cert && cert.daysLeft <= 30) setCertDays(cert.daysLeft);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedId]);
+    if (selectedId) void checkCertificate(selectedId);
+  }, [selectedId, checkCertificate]);
+  const certDays = selectedId === undefined ? null : (certDaysOf[selectedId] ?? null);
 
   const error = localError ?? state.error ?? listError;
   const phase = state.phase;
@@ -85,8 +104,28 @@ export function HomeScreen({ onImport }: { onImport?: () => void }) {
   const activeProfile = state.connection?.profileId;
   const noProfiles = list !== null && list.profiles.length === 0;
   const tone = toneOf(phase, error !== null);
+  const offersCredentials = selected !== null && error !== null && isCredentialError(error);
 
-  async function startConnect(askAll = false) {
+  /** Opens the credentials to edit, without connecting. */
+  const editCredentials = useCallback(async (profile: ProfileSummary) => {
+    const status = await commands.credentialsStatus(profile.id);
+    if (status.status === 'error') setLocalError(status.error);
+    else setDialog({ profile, editing: true, fields: status.data.required, status: status.data });
+  }, []);
+
+  const requested = list?.profiles.find((p) => p.id === editCredentialsOf);
+  useEffect(() => {
+    if (!requested) return;
+    onEditOpened?.();
+    void (async () => {
+      // With a VPN active, this screen stays on it.
+      const active = await commands.status();
+      if (active.status === 'ok' && active.data === null) select(requested.id);
+      await editCredentials(requested);
+    })();
+  }, [requested, select, onEditOpened, editCredentials]);
+
+  async function startConnect() {
     if (!selected) return;
     setLocalError(null);
     dismissError();
@@ -95,18 +134,31 @@ export function HomeScreen({ onImport }: { onImport?: () => void }) {
       setLocalError(status.error);
       return;
     }
-    const { required, stored, keyringAvailable } = status.data;
-    const missing = askAll ? required : required.filter((f) => !stored.includes(f));
+    const { required, stored } = status.data;
+    const missing = required.filter((f) => !stored.includes(f));
     if (missing.length > 0) {
-      setDialog({ fields: missing, keyringAvailable });
+      setDialog({ profile: selected, editing: false, fields: missing, status: status.data });
       return;
     }
     await connect(selected.id, {}, false);
   }
 
-  async function submitCredentials(input: CredentialsInput, remember: boolean) {
+  async function submitCredentials(
+    profile: ProfileSummary,
+    input: CredentialsInput,
+    remember: boolean,
+  ) {
     setDialog(null);
-    if (selected) await connect(selected.id, input, remember);
+    dismiss();
+    void checkCertificate(profile.id);
+    await connect(profile.id, input, remember);
+  }
+
+  function credentialsSaved(profile: ProfileSummary) {
+    setDialog(null);
+    dismiss();
+    void checkCertificate(profile.id);
+    toast.success(t.credentials.saved);
   }
 
   function dismiss() {
@@ -164,13 +216,13 @@ export function HomeScreen({ onImport }: { onImport?: () => void }) {
         />
       );
     }
-    if (error && isCredentialError(error)) {
+    if (offersCredentials) {
       return (
         <HeroAction
           label={t.error.enterCredentials}
           solid
           icon={<KeyRound aria-hidden />}
-          onClick={() => void startConnect(true)}
+          onClick={() => selected && void editCredentials(selected)}
         />
       );
     }
@@ -268,7 +320,20 @@ export function HomeScreen({ onImport }: { onImport?: () => void }) {
             </div>
           </div>
 
-          {action()}
+          <div className="flex gap-2">
+            {action()}
+            {idle && selected && !offersCredentials && (
+              <button
+                type="button"
+                onClick={() => void editCredentials(selected)}
+                aria-label={t.credentials.edit}
+                title={t.credentials.edit}
+                className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/15 text-white outline-none transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <KeyRound className="size-5" aria-hidden />
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -317,17 +382,19 @@ export function HomeScreen({ onImport }: { onImport?: () => void }) {
         {!noProfiles && <LogPanel lines={state.logs} anonymize={anonymizeLog} />}
       </div>
 
-      {selected && dialog && (
+      {dialog && (
         <CredentialsDialog
           open
           onOpenChange={(open) => !open && setDialog(null)}
-          profileId={selected.id}
-          profileName={selected.name}
+          profileId={dialog.profile.id}
+          profileName={dialog.profile.name}
           fields={dialog.fields}
-          groupPsk={selected.usesXauth}
-          otp={selected.otp}
-          keyringAvailable={dialog.keyringAvailable}
-          onSubmit={(input, remember) => void submitCredentials(input, remember)}
+          status={dialog.status}
+          groupPsk={dialog.profile.usesXauth}
+          otp={dialog.profile.otp}
+          canConnect={idle}
+          onSubmit={(input, remember) => void submitCredentials(dialog.profile, input, remember)}
+          onSaved={dialog.editing ? () => credentialsSaved(dialog.profile) : undefined}
         />
       )}
     </div>

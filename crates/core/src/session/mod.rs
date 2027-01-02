@@ -28,8 +28,8 @@ use crate::diagnostics::{self, Check, CheckStatus};
 use crate::engine::{Backend, BuildProgress, EngineError, RunningEngine};
 use crate::profiles::{Profile, ProfileError};
 use crate::secrets::{
-    Anonymizer, Credentials, Redactor, SecretStore, SecretsError, TokenError, TokenRef,
-    TokenSigner, printable,
+    Anonymizer, AskEveryTime, Credentials, Redactor, SecretStore, SecretsError, TokenError,
+    TokenRef, TokenSigner, printable,
 };
 use crate::vici::{Charon, CharonEvent, IkeSa, ViciClient, ViciError, ViciEvents};
 
@@ -252,7 +252,7 @@ pub fn anonymizer_for(profile: &Profile, user: Option<&str>) -> Anonymizer {
 
 /// Connects like [`connect`] and, only once the tunnel is up, stores the
 /// credentials in `store` (audit P2: a mistyped password must not end up in
-/// the keyring). Storing happens after the connection, so its failure does
+/// the keyring), except what is asked at every connection. Storing happens after the connection, so its failure does
 /// not undo it: it comes back as the second value (`None` without a store).
 ///
 /// # Errors
@@ -262,10 +262,10 @@ pub async fn connect_then_remember(
     credentials: &Credentials,
     options: &ConnectOptions,
     events: Option<EventSink>,
-    store: Option<&dyn SecretStore>,
+    store: Option<(&dyn SecretStore, &AskEveryTime)>,
 ) -> Result<(ConnectionInfo, Option<Result<(), SecretsError>>), SessionError> {
     let info = connect(profile, credentials, options, events).await?;
-    let stored = store.map(|store| credentials.save(store, profile));
+    let stored = store.map(|(store, ask)| credentials.save(store, profile, ask));
     Ok((info, stored))
 }
 

@@ -7,8 +7,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Edit the stored credentials**
+  ([ADR-0034](docs/adr/0034-edit-credentials-and-ask-every-time.md)): a key
+  button next to **Connect** and on each profile changes the username, the
+  password, the PSK or the certificate of a VPN, without typing the others
+  or registering it again. What is stored is never shown. **Save and
+  connect** replaces it only if the gateway accepts the connection; **Save**
+  replaces it now.
+- **Ask every time**, for each credential: a marked one leaves the keyring
+  and is asked at every connection. In the CLI, `secrets ask`.
+
 ### Fixed
 
+- A profile with a certificate on a smartcard or token asked for a `.p12`
+  file too, and for the token's certificate at every connection. Now it asks
+  for the certificate once, and then only for the PIN.
 - **A wrong password no longer looks like a network problem.** A gateway may
   just go silent after it gets the XAuth username and password, instead of
   refusing them. Ikebox now says that the password is probably wrong or

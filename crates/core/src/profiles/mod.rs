@@ -27,6 +27,7 @@ pub use model::{
 pub use render::{ConnParams, UPDOWN_PATH};
 pub use schema::{OLDEST_SCHEMA_VERSION, schema_of, to_json};
 pub use security::{FindingKind, SecurityFinding, SecurityLevel, SecurityReport, proposals_level};
+pub(crate) use store::write_private;
 pub use store::{MAX_PROFILE_BYTES, ProfileList, ProfileStore, parse_profile, read_profile_file};
 pub use swanctl::{SwanctlImport, SwanctlImportOptions, import_swanctl};
 pub use templates::{ProposalPreset, Template};

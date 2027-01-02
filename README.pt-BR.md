@@ -158,7 +158,9 @@ cada escolha está nos [ADRs](docs/adr/README.md).
   - não vão para disco, variáveis de ambiente nem logs;
   - o componente de rede, que roda como root, **nunca** as recebe: elas vão
     do app direto para o strongSwan;
-  - "lembrar credenciais" usa o chaveiro do sistema (GNOME Keyring/KWallet).
+  - "lembrar credenciais" usa o chaveiro do sistema (GNOME Keyring/KWallet);
+  - você pode trocar uma a qualquer momento sem digitar as outras, e escolher
+    quais são pedidas a cada conexão em vez de guardadas.
 - **FortiToken e outros códigos de uso único: digite a senha seguida do
   código** (`senha123456`), que é o próprio método da Fortinet para o IKEv1.
   **Com "A senha é um código de uso único" ligado no perfil, ela é pedida a

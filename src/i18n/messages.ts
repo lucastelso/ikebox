@@ -108,6 +108,20 @@ export const en = {
     noKeyring: 'Keyring unavailable: the credentials will be asked on every connection.',
     cancel: 'Cancel',
     connect: 'Connect',
+    edit: 'Edit credentials',
+    editHint: 'What is stored is never shown. Leave a field blank to keep it.',
+    inKeyring: 'in the keyring',
+    missing: 'missing',
+    keep: 'blank = keep',
+    askEveryTime: 'Ask every time',
+    askHint: 'Not kept in the keyring: what you type here is for this connection only.',
+    askNote:
+      'You chose to type this at every connection. To change it, use the key button next to Connect.',
+    save: 'Save',
+    saveAndConnect: 'Save and connect',
+    saveHint:
+      '“Save and connect” replaces what is stored only if the gateway accepts it. “Save” replaces it now, without checking.',
+    saved: 'Credentials saved',
   },
   error: {
     details: 'Details',
@@ -139,6 +153,7 @@ export const en = {
     deleted: 'Profile deleted',
     export: (name: string) => `Export ${name}`,
     delete: (name: string) => `Delete ${name}`,
+    credentials: (name: string) => `Credentials of ${name}`,
     loading: 'Loading…',
     field: {
       id: 'Identifier',
@@ -513,6 +528,20 @@ export const pt: Messages = {
     noKeyring: 'Chaveiro indisponível: as credenciais serão pedidas a cada conexão.',
     cancel: 'Cancelar',
     connect: 'Conectar',
+    edit: 'Editar credenciais',
+    editHint: 'O que está guardado nunca é mostrado. Deixe um campo em branco para mantê-lo.',
+    inKeyring: 'no chaveiro',
+    missing: 'falta informar',
+    keep: 'em branco = manter',
+    askEveryTime: 'Perguntar sempre',
+    askHint: 'Não fica no chaveiro: o que você digitar aqui vale só para esta conexão.',
+    askNote:
+      'Você escolheu digitar isto a cada conexão. Para mudar, use o botão da chave ao lado de Conectar.',
+    save: 'Salvar',
+    saveAndConnect: 'Salvar e conectar',
+    saveHint:
+      '“Salvar e conectar” só substitui o que está guardado se o gateway aceitar. “Salvar” substitui agora, sem conferir.',
+    saved: 'Credenciais salvas',
   },
   error: {
     details: 'Detalhes',
@@ -543,6 +572,7 @@ export const pt: Messages = {
     deleted: 'Perfil excluído',
     export: (name) => `Exportar ${name}`,
     delete: (name) => `Excluir ${name}`,
+    credentials: (name) => `Credenciais de ${name}`,
     loading: 'Carregando…',
     field: {
       id: 'Identificador',

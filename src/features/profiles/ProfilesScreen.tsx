@@ -16,7 +16,14 @@ import { ProfileEditor } from './ProfileEditor';
 import { TemplateDialog } from './TemplateDialog';
 
 /** Profile manager: create, edit, import, export, view and delete. */
-export function ProfilesScreen({ onImport }: { onImport: () => void }) {
+export function ProfilesScreen({
+  onImport,
+  onEditCredentials,
+}: {
+  onImport: () => void;
+  /** Opens the profile's credentials on the connection screen. */
+  onEditCredentials: (profileId: string) => void;
+}) {
   const t = useT();
   const [list, setList] = useState<ProfileList | null>(null);
   const [toDelete, setToDelete] = useState<ProfileSummary | null>(null);
@@ -103,6 +110,7 @@ export function ProfilesScreen({ onImport }: { onImport: () => void }) {
         <ProfileCard
           key={p.id}
           profile={p}
+          onCredentials={() => onEditCredentials(p.id)}
           onEdit={() => void startEdit(p)}
           onExport={() => void exportProfile(p)}
           onDelete={() => setToDelete(p)}

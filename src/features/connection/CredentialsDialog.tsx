@@ -3,6 +3,7 @@ import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import {
   type CredentialField,
   type CredentialsInput,
+  type CredentialsStatus,
   commands,
   type ModuleChoice,
   type P12Choice,
@@ -85,9 +86,45 @@ function SecretInput({ id, ...props }: React.ComponentProps<typeof Input>) {
   );
 }
 
+/** "Ask every time" under a field; `locked` when the VPN requires it. */
+function AskEveryTime({
+  id,
+  checked,
+  locked = false,
+  onChange,
+}: {
+  id: string;
+  checked: boolean;
+  locked?: boolean;
+  onChange?: (checked: boolean) => void;
+}) {
+  const t = useT().credentials;
+  return (
+    <div className="grid gap-1">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={id}
+          checked={checked}
+          disabled={locked}
+          onCheckedChange={(c) => onChange?.(c === true)}
+        />
+        <Label htmlFor={id} className="text-xs font-normal">
+          {t.askEveryTime}
+        </Label>
+      </div>
+      {checked && !locked && <p className="text-xs text-muted-foreground">{t.askHint}</p>}
+    </div>
+  );
+}
+
 /**
- * Asks for the missing credentials. The values go straight to Rust in
- * `connect` and are not kept in the interface after sending.
+ * Asks for the credentials, in one of two ways. The values go straight to
+ * Rust and are not kept in the interface after sending.
+ *
+ * - To connect: only the missing ones, all of them required.
+ * - To edit (`onSaved` given, ADR-0034): all of them. A blank field keeps what
+ *   is stored, which is never shown, and each one can be asked every time
+ *   instead of stored.
  */
 export function CredentialsDialog({
   open,
@@ -95,31 +132,42 @@ export function CredentialsDialog({
   profileId,
   profileName,
   fields,
+  status,
   groupPsk = true,
   otp = false,
-  keyringAvailable,
+  canConnect = true,
   onSubmit,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   profileId: string;
   profileName: string;
   fields: CredentialField[];
+  /** What is stored, and what the person chose to type every time. */
+  status: Pick<CredentialsStatus, 'stored' | 'askEveryTime' | 'maskedUser' | 'keyringAvailable'>;
   /** The profile uses XAuth, so the PSK is the group's. */
   groupPsk?: boolean;
   /** The XAuth password is a one-time code: never stored. */
   otp?: boolean;
-  keyringAvailable: boolean;
+  /** There is no active connection, so this one can start. */
+  canConnect?: boolean;
   onSubmit: (input: CredentialsInput, remember: boolean) => void;
+  /** Edits instead of asking for what is missing; called once saved. */
+  onSaved?: () => void;
 }) {
   const t = useT().credentials;
+  const editing = onSaved !== undefined;
+  const { stored, keyringAvailable } = status;
   const FIELDS = fieldSpecs(t, groupPsk, otp);
   const baseId = useId();
   const [values, setValues] = useState<CredentialsInput>({});
   const [remember, setRemember] = useState(keyringAvailable);
   // The client certificate: a .p12 picked in Rust's dialog (a token, not a
   // path) and its password, imported into the keyring before connecting.
-  const needsCert = fields.includes('clientCertificate');
+  // When editing, a stored certificate only changes if another one is chosen.
+  const hasCert = fields.includes('clientCertificate');
+  const needsCert = hasCert && !(editing && stored.includes('clientCertificate'));
   const [p12, setP12] = useState<P12Choice | null>(null);
   const [p12Password, setP12Password] = useState('');
   const [certError, setCertError] = useState<string | null>(null);
@@ -127,12 +175,15 @@ export function CredentialsDialog({
   // The certificate on a smartcard or token: chosen from what the tokens
   // offer (through the system's module, or one picked in Rust's dialog);
   // the PIN goes with the connection and is never stored.
-  const needsTokenCert = fields.includes('tokenCertificate');
+  const hasTokenCert = fields.includes('tokenCertificate');
+  const needsTokenCert = hasTokenCert && !(editing && stored.includes('tokenCertificate'));
   const needsPin = fields.includes('tokenPin');
   const [module, setModule] = useState<ModuleChoice | null>(null);
   const [tokenList, setTokenList] = useState<TokenCertList | null>(null);
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const [tokenError, setTokenError] = useState<string | null>(null);
+  const [ask, setAsk] = useState<CredentialField[]>(status.askEveryTime);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const searchTokens = useCallback(async (moduleToken: string | null) => {
     setTokenError(null);
@@ -163,12 +214,28 @@ export function CredentialsDialog({
   useEffect(() => setRemember(keyringAvailable), [keyringAvailable]);
 
   const ordered = ORDER.filter((f) => fields.includes(f));
-  const typedComplete = ordered.every((f) => (values[FIELDS[f].key] ?? '').length > 0);
-  const certComplete = !needsCert || (keyringAvailable && p12 !== null && p12Password.length > 0);
+  const isTyped = (f: TypedField) => (values[FIELDS[f].key] ?? '').length > 0;
+  /** The VPN itself requires typing it every time. */
+  const isOneTime = (f: TypedField) => otp && f === 'xauthPassword';
+  const isAsked = (f: TypedField) => isOneTime(f) || ask.includes(f);
+  // What "remember" and "save" may put in the keyring.
+  const storable = ordered.filter((f) => !isAsked(f));
+  const typedComplete = ordered.every(
+    (f) => isTyped(f) || (editing && stored.includes(f) && !isAsked(f)),
+  );
+  const certChosen = keyringAvailable && p12 !== null && p12Password.length > 0;
+  const certComplete = certChosen || (!needsCert && p12 === null);
+  const tokenChosen = keyringAvailable && chosenKey !== null;
   const tokenComplete =
-    (!needsTokenCert || (keyringAvailable && chosenKey !== null)) &&
-    (!needsPin || (values.tokenPin ?? '').length > 0);
-  const complete = typedComplete && certComplete && tokenComplete && !busy;
+    (!needsTokenCert || tokenChosen) && (!needsPin || (values.tokenPin ?? '').length > 0);
+  const complete = typedComplete && certComplete && tokenComplete && canConnect && !busy;
+  const askChanged =
+    ask.length !== status.askEveryTime.length || ask.some((f) => !status.askEveryTime.includes(f));
+  const canSave =
+    keyringAvailable &&
+    !busy &&
+    (p12 === null || certChosen) &&
+    (askChanged || storable.some(isTyped) || certChosen || tokenChosen);
 
   async function chooseModule() {
     const result = await commands.chooseTokenModule();
@@ -188,20 +255,19 @@ export function CredentialsDialog({
     }
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!complete) return;
-    if (needsCert && p12) {
+  /** Stores a newly chosen certificate; false if it could not be. */
+  async function storeCertificates(): Promise<boolean> {
+    if (certChosen && p12) {
       setBusy(true);
       const result = await commands.importClientCertificate(profileId, p12.token, p12Password);
       setBusy(false);
       setP12Password('');
       if (result.status === 'error') {
         setCertError(result.error.message);
-        return;
+        return false;
       }
     }
-    if (needsTokenCert && chosenKey) {
+    if (tokenChosen && chosenKey) {
       setBusy(true);
       const result = await commands.rememberTokenCertificate(
         profileId,
@@ -211,10 +277,36 @@ export function CredentialsDialog({
       setBusy(false);
       if (result.status === 'error') {
         setTokenError(result.error.message);
-        return;
+        return false;
       }
     }
-    onSubmit(values, remember && keyringAvailable);
+    return true;
+  }
+
+  /** Stores `input` and what to ask every time; false if it could not be. */
+  async function saveEdited(input: CredentialsInput): Promise<boolean> {
+    setSaveError(null);
+    setBusy(true);
+    const result = await commands.saveCredentials(profileId, input, ask);
+    setBusy(false);
+    if (result.status === 'error') setSaveError(result.error.message);
+    return result.status === 'ok';
+  }
+
+  async function save() {
+    if (!canSave || !(await storeCertificates())) return;
+    const input: CredentialsInput = {};
+    for (const f of storable) if (isTyped(f)) input[FIELDS[f].key] = values[FIELDS[f].key];
+    if (await saveEdited(input)) onSaved?.();
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!complete || !(await storeCertificates())) return;
+    // Only the choice goes now: the typed values replace the stored ones once
+    // the gateway accepts them.
+    if (editing && askChanged && !(await saveEdited({}))) return;
+    onSubmit(values, (editing || remember) && keyringAvailable && storable.length > 0);
     setValues({});
   }
 
@@ -225,19 +317,25 @@ export function CredentialsDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <KeyRound className="size-5 text-primary" aria-hidden />
-              {t.title}
+              {editing ? t.edit : t.title}
             </DialogTitle>
             <DialogDescription>{profileName}</DialogDescription>
+            {editing && (
+              <p className="text-xs text-muted-foreground">
+                {keyringAvailable ? t.editHint : t.noKeyring}
+              </p>
+            )}
           </DialogHeader>
 
           <div className="grid gap-4">
             {ordered.map((field, index) => {
               const spec = FIELDS[field];
               const id = `${baseId}-${field}`;
+              const kept = editing && stored.includes(field) && !isAsked(field);
               const common = {
                 id,
                 value: values[spec.key] ?? '',
-                placeholder: spec.placeholder,
+                placeholder: kept ? t.keep : spec.placeholder,
                 autoFocus: index === 0,
                 autoComplete: 'off',
                 spellCheck: false,
@@ -246,12 +344,32 @@ export function CredentialsDialog({
               };
               return (
                 <div key={field} className="grid gap-2">
-                  <Label htmlFor={id}>{spec.label}</Label>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <Label htmlFor={id}>{spec.label}</Label>
+                    {editing && !isAsked(field) && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {!kept ? t.missing : (!spec.secret && status.maskedUser) || t.inKeyring}
+                      </span>
+                    )}
+                  </div>
                   {spec.secret ? <SecretInput {...common} /> : <Input {...common} />}
+                  {editing && keyringAvailable && (
+                    <AskEveryTime
+                      id={`${id}-ask`}
+                      checked={isAsked(field)}
+                      locked={isOneTime(field)}
+                      onChange={(checked) =>
+                        setAsk((a) => (checked ? [...a, field] : a.filter((f) => f !== field)))
+                      }
+                    />
+                  )}
+                  {editing && isOneTime(field) && (
+                    <p className="text-xs text-muted-foreground">{t.otpHint}</p>
+                  )}
                 </div>
               );
             })}
-            {needsCert && (
+            {hasCert && (
               <fieldset className="grid gap-2">
                 <legend className="mb-1 text-sm font-medium">{t.certTitle}</legend>
                 {keyringAvailable ? (
@@ -290,7 +408,7 @@ export function CredentialsDialog({
                 )}
               </fieldset>
             )}
-            {needsTokenCert && (
+            {hasTokenCert && (
               <fieldset className="grid gap-2">
                 <legend className="mb-1 text-sm font-medium">{t.tokenTitle}</legend>
                 {keyringAvailable ? (
@@ -379,13 +497,14 @@ export function CredentialsDialog({
                   autoFocus={ordered.length === 0 && !needsTokenCert}
                   onChange={(e) => setValues((v) => ({ ...v, tokenPin: e.target.value }))}
                 />
+                {editing && <AskEveryTime id={`${baseId}-pin-ask`} checked locked />}
                 <p className="text-xs text-muted-foreground">{t.tokenPinHint}</p>
                 <p className="text-xs text-muted-foreground">{t.tokenKeepOpen}</p>
               </div>
             )}
           </div>
 
-          {ordered.length > 0 && (
+          {!editing && storable.length > 0 && (
             <div className="flex items-start gap-2">
               <Checkbox
                 id={`${baseId}-remember`}
@@ -398,17 +517,40 @@ export function CredentialsDialog({
                 {!keyringAvailable && (
                   <p className="text-xs text-muted-foreground">{t.noKeyring}</p>
                 )}
-                {otp && <p className="text-xs text-muted-foreground">{t.otpHint}</p>}
               </div>
             </div>
           )}
+          {!editing && ordered.some(isOneTime) && (
+            <p className="text-xs text-muted-foreground">{t.otpHint}</p>
+          )}
+          {!editing && ordered.some((f) => !isOneTime(f) && isAsked(f)) && (
+            <p className="text-xs text-muted-foreground">{t.askNote}</p>
+          )}
+          {editing && keyringAvailable && (
+            <p className="text-xs text-muted-foreground">{t.saveHint}</p>
+          )}
+          {saveError && (
+            <p role="alert" className="text-xs text-destructive">
+              {saveError}
+            </p>
+          )}
 
-          <DialogFooter>
+          <DialogFooter className="flex-wrap">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t.cancel}
             </Button>
+            {editing && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!canSave}
+                onClick={() => void save()}
+              >
+                {t.save}
+              </Button>
+            )}
             <Button type="submit" disabled={!complete}>
-              {t.connect}
+              {editing ? t.saveAndConnect : t.connect}
             </Button>
           </DialogFooter>
         </form>
