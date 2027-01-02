@@ -54,6 +54,9 @@ RUN set -eu; \
 # else after the bundle. The linuxdeploy version (07333c6) is the one
 # hard-coded in the Tauri CLI: when an update of @tauri-apps/cli changes
 # it, the bundle downloads a new file and that check stops the build.
+# @tauri-apps/cli stays at 2.12.6 for now: 2.13.0 looks for these tools in
+# other folders, and adds to the deb and the rpm a prebuilt GStreamer plugin
+# for audio and video, which Ikebox does not play.
 # Tauri zeroes the AppImage magic bytes (offset 8) of linuxdeploy after
 # downloading it, so it can run in a container without binfmt; the same is
 # done here, and the result is checked too.

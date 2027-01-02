@@ -16,6 +16,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    # The Tauri CLI chooses the AppImage tools and what goes inside the
+    # packages: it is updated by hand, with packaging/release/Dockerfile.
+    ignore:
+      - dependency-name: "@tauri-apps/cli"
 
   - package-ecosystem: cargo
     directory: /
@@ -69,5 +73,6 @@ updates:
 # tests/compat/distros.txt (base images chosen per distribution), the images
 # pinned in scripts (shellcheck, gitleaks, the packaging test), the Rust
 # toolchain (rust-toolchain.toml), the Node.js and rustup-init versions and
-# the AppImage tools in packaging/release/Dockerfile, and strongSwan
-# (native-engine/versions.txt). The weekly CI of phase G watches upstream.
+# the AppImage tools in packaging/release/Dockerfile, the Tauri CLI that uses
+# them, and strongSwan (native-engine/versions.txt). The weekly CI of phase G
+# watches upstream.
