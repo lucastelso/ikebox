@@ -43,6 +43,7 @@ English in 0.2.0.
 | [0031](0031-renamed-to-ikebox.md) | The project is renamed Ikebox for 1.0 | Accepted |
 | [0032](0032-engine-build-without-docker.md) | The engine builds without Docker too (static musl only) | Accepted |
 | [0033](0033-cli-only-and-servers.md) | A CLI-only build, and an opt-in polkit rule for servers | Accepted |
+| [0034](0034-edit-credentials-and-ask-every-time.md) | Editing the stored credentials, and asking for some every time | Accepted |
 
 Template for new ADRs: copy an existing one and keep the sections
 **Context · Decision · Consequences · Alternatives considered**.

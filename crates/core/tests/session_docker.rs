@@ -14,11 +14,11 @@ use std::time::Duration;
 
 use ikebox_core::engine::{CONTAINER_NAME, DEFAULT_IFACE, DockerEngine};
 use ikebox_core::profiles::{CredentialKind, Profile, parse_profile};
-use ikebox_core::secrets::{Credentials, MemoryStore, SecretStore};
+use ikebox_core::secrets::{AskEveryTime, Credentials, MemoryStore, SecretStore};
 use ikebox_core::session::{
     self, ConnectOptions, FailureKind, SessionError, SessionEvent, SessionState,
 };
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use support::{
     TEST_PSK, TEST_XAUTH_PASSWORD, TEST_XAUTH_USER, TestGateway, host_cmd, ike_ports_busy,
     link_details,
@@ -73,22 +73,34 @@ async fn scenario(gateway_ip: String) {
     let profile = profile(&gateway_ip);
 
     // 1) Wrong XAuth password: diagnosed error, nothing left running, and
-    //    with "remember" nothing is stored (audit P2).
+    //    with "remember" nothing is stored (audit P2): a password stored
+    //    before stays, not replaced by the wrong one.
     let store = MemoryStore::new();
+    let none = AskEveryTime::nothing();
+    let stored_password = || {
+        store
+            .get(&profile.id, CredentialKind::XauthPassword)
+            .expect("store")
+            .map(|v| v.expose_secret().to_owned())
+    };
+    store
+        .set(
+            &profile.id,
+            CredentialKind::XauthPassword,
+            &SecretString::from("senha-antiga"),
+        )
+        .expect("store");
     let err = session::connect_then_remember(
         &profile,
         &credentials("senha-errada"),
         &ConnectOptions::default(),
         None,
-        Some(&store),
+        Some((&store, &none)),
     )
     .await
     .expect_err("deveria falhar");
-    for kind in [
-        CredentialKind::Psk,
-        CredentialKind::XauthUser,
-        CredentialKind::XauthPassword,
-    ] {
+    assert_eq!(stored_password().as_deref(), Some("senha-antiga"));
+    for kind in [CredentialKind::Psk, CredentialKind::XauthUser] {
         assert!(
             store.get(&profile.id, kind).expect("store").is_none(),
             "{kind:?} stored after a failed connection"
@@ -114,17 +126,22 @@ async fn scenario(gateway_ip: String) {
         &credentials(TEST_XAUTH_PASSWORD),
         &ConnectOptions::default(),
         Some(tx),
-        Some(&store),
+        Some((&store, &AskEveryTime::of(&profile, &[CredentialKind::Psk]))),
     )
     .await
     .expect("conexão");
     assert!(matches!(stored, Some(Ok(()))), "credentials not stored");
+    assert_eq!(
+        stored_password().as_deref(),
+        Some(TEST_XAUTH_PASSWORD),
+        "the password of the established connection did not replace the old one"
+    );
     assert!(
         store
-            .get(&profile.id, CredentialKind::XauthPassword)
+            .get(&profile.id, CredentialKind::Psk)
             .expect("store")
-            .is_some(),
-        "the password of the established connection was not stored"
+            .is_none(),
+        "stored, although asked at every connection"
     );
     assert!(info.is_established());
     assert_eq!(info.profile_id.as_deref(), Some("gateway-teste"));

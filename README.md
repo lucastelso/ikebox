@@ -155,7 +155,9 @@ behind each choice is in the [ADRs](docs/adr/README.md).
   - never go to disk, environment variables or logs;
   - the network component, which runs as root, **never** receives them: they
     go from the app straight to strongSwan;
-  - "remember credentials" uses the system keyring (GNOME Keyring/KWallet).
+  - "remember credentials" uses the system keyring (GNOME Keyring/KWallet);
+  - you can change one at any time without typing the others, and choose
+    which are asked at every connection instead of stored.
 - **FortiToken and other one-time codes: type your password followed by the
   code** (`password123456`), which is Fortinet's own method for IKEv1.
   **With "The password is a one-time code" on in the profile, it is asked at

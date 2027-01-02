@@ -142,7 +142,7 @@ const lastDraft = (calls: ReturnType<typeof mockEditor>, cmd: string) =>
 describe('ProfileEditor', () => {
   it('creates a profile from the FortiGate template, showing problems only on save', async () => {
     const calls = mockEditor();
-    render(<ProfilesScreen onImport={() => {}} />);
+    render(<ProfilesScreen onImport={() => {}} onEditCredentials={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'New' }));
     await userEvent.click(screen.getByRole('button', { name: /FortiGate/ }));
 
@@ -181,7 +181,7 @@ describe('ProfileEditor', () => {
 
   it('edits a saved profile: fixed id, IKEv2 drops XAuth and picks its presets', async () => {
     const calls = mockEditor({ profiles: [saved], broken: [] });
-    render(<ProfilesScreen onImport={() => {}} />);
+    render(<ProfilesScreen onImport={() => {}} onEditCredentials={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Escritório' }));
 
     expect(await screen.findByRole('heading', { name: 'Edit Escritório' })).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe('ProfileEditor', () => {
 
   it('IKEv2 with EAP asks for the gateway name and its CA, pasted or from a file', async () => {
     const calls = mockEditor();
-    render(<ProfilesScreen onImport={() => {}} />);
+    render(<ProfilesScreen onImport={() => {}} onEditCredentials={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'New' }));
     await userEvent.click(screen.getByRole('button', { name: /IKEv2 with username and password/ }));
 
@@ -256,7 +256,7 @@ describe('ProfileEditor', () => {
 
   it('IKEv2 with your certificate: the certificate stays out of the profile, IKEv1 has no EAP', async () => {
     const calls = mockEditor();
-    render(<ProfilesScreen onImport={() => {}} />);
+    render(<ProfilesScreen onImport={() => {}} onEditCredentials={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'New' }));
     await userEvent.click(screen.getByRole('button', { name: /IKEv2 with your certificate/ }));
 
@@ -285,7 +285,7 @@ describe('ProfileEditor', () => {
 
   it('offers the six templates', async () => {
     mockEditor();
-    render(<ProfilesScreen onImport={() => {}} />);
+    render(<ProfilesScreen onImport={() => {}} onEditCredentials={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'New' }));
     const dialog = await screen.findByRole('dialog');
     for (const name of [

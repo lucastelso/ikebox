@@ -141,19 +141,7 @@ impl ProfileStore {
             return Err(ProfileError::Invalid(issues));
         }
         self.ensure_dir()?;
-        let path = self.path_for(&profile.id)?;
-        let tmp = self.dir.join(format!(".{}.json.tmp", profile.id));
-        {
-            let mut file = fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&tmp)?;
-            file.write_all(to_json(profile)?.as_bytes())?;
-            file.sync_all()?;
-        }
-        fs::rename(&tmp, &path)?;
+        write_private(&self.path_for(&profile.id)?, to_json(profile)?.as_bytes())?;
         Ok(())
     }
 
@@ -211,6 +199,30 @@ impl ProfileStore {
         }
         Ok(())
     }
+}
+
+/// Writes a file only its owner can read (0600), atomically: a temporary file
+/// in the same directory (created if missing, 0700), then a rename.
+pub(crate) fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    };
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)?;
+    let tmp = dir.join(format!(".{}.tmp", name.to_string_lossy()));
+    {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp)?;
+        file.write_all(data)?;
+        file.sync_all()?;
+    }
+    fs::rename(&tmp, path)
 }
 
 /// Reads a file that should be a profile (or a `swanctl.conf` to import): a

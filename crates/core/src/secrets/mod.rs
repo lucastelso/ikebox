@@ -4,14 +4,18 @@
 //!   zeroed on drop, with a redacted `Debug`;
 //! - [`SecretStore`]: where to remember the credentials ([`KeyringStore`] =
 //!   the system keyring, [`MemoryStore`] = memory only);
+//! - [`AskEveryTime`]: what the person chose to type at every connection,
+//!   never read from or written to the keyring (ADR-0034);
 //! - [`Redactor`]/[`mask`]: masking identities in displayed logs.
 
+mod ask;
 mod client_cert;
 mod credentials;
 mod redact;
 mod store;
 pub(crate) mod token;
 
+pub use ask::{AskEveryTime, AskStore};
 pub use client_cert::{ClientCertInfo, ClientCertificate, MAX_PKCS12_BYTES, describe_pem};
 pub use credentials::Credentials;
 pub use redact::{Anonymizer, Redactor, mask, printable};
@@ -67,6 +71,16 @@ pub enum SecretsError {
     /// A required credential was not provided.
     #[error("{}", crate::trf!("credential not provided: {}", "credencial não informada: {}", describe(*.0)))]
     Missing(CredentialKind),
+    /// The file with what is asked at every connection cannot be used: the
+    /// keyring is left alone, as it may hold what the person asked not to keep.
+    #[error("{}", crate::trf!(
+        "could not read or write {}, which says what to ask at every connection \
+         ({}); nothing was stored: fix the file or delete it",
+        "não foi possível ler ou gravar {}, que diz o que perguntar a cada \
+         conexão ({}); nada foi guardado: corrija o arquivo ou apague-o",
+        .0, .1
+    ))]
+    AskFile(String, String),
     /// Profile id not valid as a keyring key.
     #[error("{}", crate::trf!("invalid profile id: {}", "id de perfil inválido: {}", .0))]
     InvalidProfile(String),

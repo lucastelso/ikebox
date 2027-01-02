@@ -31,6 +31,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::run_diagnostics,
             commands::list_profiles,
             commands::credentials_status,
+            commands::save_credentials,
             commands::connect,
             commands::disconnect,
             commands::status,

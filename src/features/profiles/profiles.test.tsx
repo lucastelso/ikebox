@@ -159,7 +159,7 @@ describe('ProfilesScreen', () => {
       }
       return null;
     });
-    render(<ProfilesScreen onImport={() => {}} />);
+    render(<ProfilesScreen onImport={() => {}} onEditCredentials={() => {}} />);
 
     expect(await screen.findByText('VPN do trabalho')).toBeInTheDocument();
     expect(screen.getByText(/quebrado.json/)).toBeInTheDocument();
@@ -199,7 +199,7 @@ describe('ProfilesScreen', () => {
       }
       return null;
     });
-    render(<ProfilesScreen onImport={() => {}} />);
+    render(<ProfilesScreen onImport={() => {}} onEditCredentials={() => {}} />);
 
     expect(await screen.findByText('Weak security')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^VPN do trabalho/ }));

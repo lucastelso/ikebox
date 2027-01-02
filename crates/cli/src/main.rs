@@ -31,9 +31,9 @@ use ikebox_core::profiles::{
     parse_profile, read_profile_file,
 };
 use ikebox_core::secrets::{
-    ClientCertInfo, ClientCertificate, Credentials, KeyringStore, MAX_PKCS12_BYTES, Redactor,
-    SecretStore, TokenCertificate, TokenError, default_module, describe, describe_pem,
-    list_certificates, mask,
+    AskEveryTime, AskStore, ClientCertInfo, ClientCertificate, Credentials, KeyringStore,
+    MAX_PKCS12_BYTES, Redactor, SecretStore, TokenCertificate, TokenError, default_module,
+    describe, describe_pem, list_certificates, mask,
 };
 use ikebox_core::session::{self, ConnectOptions, SessionEvent, SessionState};
 use secrecy::SecretString;
@@ -313,6 +313,20 @@ enum SecretsCmd {
         #[arg(long, value_name = "HEX")]
         id: Option<String>,
     },
+    /// Chooses which credentials are asked at every connection: they leave the
+    /// keyring and are never stored, not even with `connect --remember`.
+    /// Replaces the previous choice.
+    Ask {
+        /// Profile id.
+        profile: String,
+        /// Credentials: psk, xauth-user, xauth-password, eap-identity,
+        /// eap-password (the ones the profile needs).
+        #[arg(value_name = "CREDENTIAL", required_unless_present = "none")]
+        credentials: Vec<String>,
+        /// Asks for nothing every time: the credentials may be stored again.
+        #[arg(long, conflicts_with = "credentials")]
+        none: bool,
+    },
     /// Shows which credentials are stored (without revealing values).
     Status {
         /// Profile id.
@@ -478,6 +492,29 @@ fn keyring() -> Option<KeyringStore> {
             None
         }
     }
+}
+
+/// What the person chose to type at every connection for the profile.
+fn ask_every_time(profile: &Profile) -> anyhow::Result<AskEveryTime> {
+    Ok(AskStore::open_default()?.load(profile)?)
+}
+
+/// The credentials named in `secrets ask`, which the profile must need.
+fn parse_ask(profile: &Profile, names: &[String]) -> anyhow::Result<AskEveryTime> {
+    let choices = AskEveryTime::choices(profile);
+    let mut kinds = Vec::new();
+    for name in names {
+        let Some(kind) = choices.iter().find(|k| k.key() == name) else {
+            let valid: Vec<_> = choices.iter().map(|k| k.key()).collect();
+            bail!(
+                "'{name}' cannot be asked every time by choice in profile '{}' (it has: {})",
+                profile.id,
+                valid.join(", ")
+            );
+        };
+        kinds.push(*kind);
+    }
+    Ok(AskEveryTime::of(profile, &kinds))
 }
 
 fn component(cmd: ComponentCmd) -> anyhow::Result<ExitCode> {
@@ -672,6 +709,7 @@ fn profiles(cmd: ProfilesCmd) -> anyhow::Result<ExitCode> {
         }
         ProfilesCmd::Delete { profile } => {
             store.delete(&profile)?;
+            AskStore::open_default()?.remove(&profile)?;
             println!("✔ Profile '{profile}' removed.");
             println!("  The credentials stay in the keyring: ikebox-cli secrets forget {profile}");
         }
@@ -790,7 +828,15 @@ fn secrets(cmd: SecretsCmd) -> anyhow::Result<ExitCode> {
         } => {
             let profile = load_profile(&profile)?;
             let store = KeyringStore::new()?;
-            let mut creds = Credentials::load(&store, &profile)?;
+            let ask = ask_every_time(&profile)?;
+            let mut creds = Credentials::load(&store, &profile, &ask)?;
+            if !ask.kinds().is_empty() {
+                let names: Vec<_> = ask.kinds().iter().map(|k| describe(*k)).collect();
+                println!(
+                    "Asked at every connection, not stored here: {}.",
+                    names.join(", ")
+                );
+            }
             if credentials_stdin {
                 prompt::read_stdin(&mut creds)?;
             } else {
@@ -798,9 +844,11 @@ fn secrets(cmd: SecretsCmd) -> anyhow::Result<ExitCode> {
                     "Credentials for '{}' (stored in the system keyring):",
                     profile.name
                 );
-                prompt::ask(&mut creds, &profile.required_credentials(), true)?;
+                let mut kinds = profile.required_credentials();
+                kinds.retain(|k| !ask.contains(*k));
+                prompt::ask(&mut creds, &kinds, true)?;
             }
-            creds.save(&store, &profile)?;
+            creds.save(&store, &profile, &ask)?;
             println!("✔ Credentials stored.");
         }
         SecretsCmd::ImportP12 {
@@ -824,9 +872,10 @@ fn secrets(cmd: SecretsCmd) -> anyhow::Result<ExitCode> {
             };
             let cert = read_p12(&file, &password)?;
             let store = KeyringStore::new()?;
-            let mut creds = Credentials::load(&store, &profile)?;
+            let ask = ask_every_time(&profile)?;
+            let mut creds = Credentials::load(&store, &profile, &ask)?;
             creds.set_client_certificate(&cert);
-            creds.save(&store, &profile)?;
+            creds.save(&store, &profile, &ask)?;
             println!("✔ Client certificate stored in the keyring.");
             print_certificate(cert.info());
             println!("  The .p12 file is no longer needed by the app.");
@@ -864,7 +913,8 @@ fn secrets(cmd: SecretsCmd) -> anyhow::Result<ExitCode> {
             }
             let cert = choose_token_certificate(module.as_deref(), id.as_deref())?;
             let store = KeyringStore::new()?;
-            let mut creds = Credentials::load(&store, &profile)?;
+            let ask = ask_every_time(&profile)?;
+            let mut creds = Credentials::load(&store, &profile, &ask)?;
             creds.set(
                 CredentialKind::ClientCert,
                 SecretString::from(cert.cert_pem.clone()),
@@ -873,16 +923,44 @@ fn secrets(cmd: SecretsCmd) -> anyhow::Result<ExitCode> {
                 CredentialKind::TokenKey,
                 SecretString::from(cert.reference.to_json()?),
             );
-            creds.save(&store, &profile)?;
+            creds.save(&store, &profile, &ask)?;
             println!("✔ Certificate on the token chosen (the PIN is asked at every connection).");
             if let Ok(info) = &cert.info {
                 print_certificate(info);
             }
         }
+        SecretsCmd::Ask {
+            profile,
+            credentials,
+            none: _,
+        } => {
+            let profile = load_profile(&profile)?;
+            let ask = parse_ask(&profile, &credentials)?;
+            AskStore::open_default()?.save(&profile, &ask)?;
+            // They leave the keyring now; without one there is nothing to
+            // remove.
+            if let Some(store) = keyring() {
+                Credentials::new().save(&store, &profile, &ask)?;
+            }
+            if ask.kinds().is_empty() {
+                println!("✔ Nothing is asked every time: the credentials may be stored.");
+            } else {
+                let names: Vec<_> = ask.kinds().iter().map(|k| describe(*k)).collect();
+                println!(
+                    "✔ Asked at every connection, never stored: {}.",
+                    names.join(", ")
+                );
+            }
+        }
         SecretsCmd::Status { profile } => {
             let profile = load_profile(&profile)?;
+            let ask = ask_every_time(&profile)?;
             let store = KeyringStore::new()?;
             for kind in profile.required_credentials() {
+                if ask.contains(kind) {
+                    println!("{:<22} asked at every connection", describe(kind));
+                    continue;
+                }
                 let value = store.get(&profile.id, kind)?;
                 let shown = match (&value, kind.is_secret()) {
                     (None, _) => "missing".to_owned(),
@@ -1030,8 +1108,12 @@ async fn connect(
         bail!("--token-module is for profiles whose certificate is on a smartcard or token");
     }
     let keyring = if credentials_stdin { None } else { keyring() };
+    let ask = match &keyring {
+        Some(_) => ask_every_time(&profile)?,
+        None => AskEveryTime::nothing(),
+    };
     let mut creds = match &keyring {
-        Some(store) => Credentials::load(store, &profile)?,
+        Some(store) => Credentials::load(store, &profile, &ask)?,
         None => Credentials::new(),
     };
     let mut p12_password = None;
@@ -1092,7 +1174,9 @@ async fn connect(
     }
     // Stored only after the connection succeeds (audit P2): a mistyped
     // password must not end up in the keyring.
-    let store_after = remember && (!missing.is_empty() || client_p12.is_some());
+    let storable = ask.storable(&profile);
+    let store_after =
+        remember && (missing.iter().any(|k| storable.contains(k)) || client_p12.is_some());
 
     println!("Connecting '{}' ({})…", profile.name, profile.gateway);
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -1102,7 +1186,7 @@ async fn connect(
         &creds,
         options,
         Some(tx),
-        store.map(|s| s as &dyn SecretStore),
+        store.map(|s| (s as &dyn SecretStore, &ask)),
     );
     tokio::pin!(connecting);
     let (info, stored) = loop {
@@ -1166,7 +1250,8 @@ async fn logs(follow: bool, lines: usize, anonymize: bool) -> anyhow::Result<Exi
         identities.extend(profile.auth.remote_id().map(str::to_owned));
         let mut xauth_user = None;
         if let Some(store) = keyring()
-            && let Ok(creds) = Credentials::load(&store, &profile)
+            && let Ok(ask) = ask_every_time(&profile)
+            && let Ok(creds) = Credentials::load(&store, &profile, &ask)
         {
             xauth_user = creds
                 .xauth_user()
@@ -1213,7 +1298,33 @@ async fn logs(follow: bool, lines: usize, anonymize: bool) -> anyhow::Result<Exi
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     use clap::CommandFactory;
+
+    #[test]
+    fn ask_takes_only_what_the_profile_needs() {
+        let profile = parse_profile(include_str!(
+            "../../../presets/example-ikev1-aggressive-xauth.json"
+        ))
+        .expect("preset");
+        let names = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let ask = parse_ask(&profile, &names(&["xauth-password", "psk"])).expect("ask");
+        assert_eq!(
+            ask.kinds(),
+            [CredentialKind::Psk, CredentialKind::XauthPassword]
+        );
+        assert!(parse_ask(&profile, &[]).expect("none").kinds().is_empty());
+        for wrong in ["eap-password", "client-key", "senha"] {
+            assert!(parse_ask(&profile, &names(&[wrong])).is_err(), "{wrong}");
+        }
+        for args in [
+            &["ikebox-cli", "secrets", "ask", "vpn"][..],
+            &["ikebox-cli", "secrets", "ask", "vpn", "psk", "--none"],
+        ] {
+            assert!(Cli::try_parse_from(args).is_err(), "{args:?}");
+        }
+    }
 
     #[test]
     fn cli_definition_is_valid() {

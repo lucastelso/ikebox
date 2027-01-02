@@ -91,6 +91,7 @@ function mockBackend({
         return {
           required: ['psk', 'xauthUser', 'xauthPassword'],
           stored: ['psk', 'xauthUser', 'xauthPassword'],
+          askEveryTime: [],
           maskedUser: 'us***lo',
           keyringAvailable: true,
           clientCertificate: null,

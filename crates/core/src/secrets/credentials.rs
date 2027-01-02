@@ -7,7 +7,7 @@ use std::fmt;
 
 use secrecy::{ExposeSecret, SecretString};
 
-use super::{ClientCertificate, SecretStore, SecretsError, mask};
+use super::{AskEveryTime, ClientCertificate, SecretStore, SecretsError, mask};
 use crate::profiles::{CredentialKind, Profile};
 use crate::vici::{PrivateKey, SecretKind, SharedSecret};
 
@@ -159,13 +159,18 @@ impl Credentials {
             .collect()
     }
 
-    /// Loads whatever is in the store (what is missing stays missing).
+    /// Loads whatever is in the store (what is missing stays missing), except
+    /// what is asked at every connection.
     ///
     /// # Errors
     /// Store error (e.g. a locked keyring).
-    pub fn load(store: &dyn SecretStore, profile: &Profile) -> Result<Self, SecretsError> {
+    pub fn load(
+        store: &dyn SecretStore,
+        profile: &Profile,
+        ask: &AskEveryTime,
+    ) -> Result<Self, SecretsError> {
         let mut credentials = Self::new();
-        for kind in profile.storable_credentials() {
+        for kind in ask.storable(profile) {
             if let Some(value) = store.get(&profile.id, kind)? {
                 credentials.set(kind, value);
             }
@@ -173,17 +178,27 @@ impl Credentials {
         Ok(credentials)
     }
 
-    /// Saves to the store ("remember credentials").
+    /// Saves to the store ("remember credentials"). What is asked at every
+    /// connection is not stored, and leaves the store if it was there; what
+    /// is missing here stays as it is in the store.
     ///
     /// # Errors
     /// Store error.
-    pub fn save(&self, store: &dyn SecretStore, profile: &Profile) -> Result<(), SecretsError> {
+    pub fn save(
+        &self,
+        store: &dyn SecretStore,
+        profile: &Profile,
+        ask: &AskEveryTime,
+    ) -> Result<(), SecretsError> {
+        for kind in ask.kinds() {
+            store.delete(&profile.id, *kind)?;
+        }
         // A one-time password is never stored, and one stored before the profile
         // started using OTP is removed from the keyring.
         if profile.auth.otp() {
             store.delete(&profile.id, CredentialKind::XauthPassword)?;
         }
-        for kind in profile.storable_credentials() {
+        for kind in ask.storable(profile) {
             if let Some(value) = self.get(kind) {
                 store.set(&profile.id, kind, value)?;
             }
@@ -346,14 +361,15 @@ mod tests {
     #[test]
     fn save_load_forget_through_store() {
         let store = MemoryStore::new();
+        let none = AskEveryTime::nothing();
         let p = profile();
-        complete().save(&store, &p).expect("save");
-        let loaded = Credentials::load(&store, &p).expect("load");
+        complete().save(&store, &p, &none).expect("save");
+        let loaded = Credentials::load(&store, &p, &none).expect("load");
         assert!(loaded.missing(&p).is_empty());
         assert_eq!(loaded.xauth_user(), Some("usuario.exemplo"));
         Credentials::forget(&store, &p).expect("forget");
         assert_eq!(
-            Credentials::load(&store, &p)
+            Credentials::load(&store, &p, &none)
                 .expect("load")
                 .missing(&p)
                 .len(),
@@ -364,15 +380,16 @@ mod tests {
     #[test]
     fn a_one_time_password_is_never_stored() {
         let store = MemoryStore::new();
+        let none = AskEveryTime::nothing();
         // Stored while the profile did not use OTP...
-        complete().save(&store, &profile()).expect("save");
+        complete().save(&store, &profile(), &none).expect("save");
         let mut otp = profile();
         otp.auth.local[1].otp = true;
         // ...it is not read back once the profile does, and the next save
         // removes it from the store.
-        let loaded = Credentials::load(&store, &otp).expect("load");
+        let loaded = Credentials::load(&store, &otp, &none).expect("load");
         assert_eq!(loaded.missing(&otp), [CredentialKind::XauthPassword]);
-        complete().save(&store, &otp).expect("save");
+        complete().save(&store, &otp, &none).expect("save");
         assert!(
             store
                 .get(&otp.id, CredentialKind::XauthPassword)
@@ -385,5 +402,42 @@ mod tests {
                 .expect("get")
                 .is_some()
         );
+    }
+
+    #[test]
+    fn what_is_asked_every_time_is_neither_read_nor_stored() {
+        let store = MemoryStore::new();
+        let p = profile();
+        complete()
+            .save(&store, &p, &AskEveryTime::nothing())
+            .expect("save");
+        let ask = AskEveryTime::of(&p, &[CredentialKind::XauthPassword]);
+        // Still in the store (chosen just now): not read back.
+        let loaded = Credentials::load(&store, &p, &ask).expect("load");
+        assert_eq!(loaded.missing(&p), [CredentialKind::XauthPassword]);
+        // "Remember" on a connection that asked for it removes it.
+        complete().save(&store, &p, &ask).expect("save");
+        let stored = |kind| store.get(&p.id, kind).expect("get").is_some();
+        assert!(!stored(CredentialKind::XauthPassword));
+        assert!(stored(CredentialKind::Psk) && stored(CredentialKind::XauthUser));
+    }
+
+    #[test]
+    fn saving_only_the_new_password_keeps_the_rest() {
+        let store = MemoryStore::new();
+        let p = profile();
+        let none = AskEveryTime::nothing();
+        complete().save(&store, &p, &none).expect("save");
+        let mut only_password = Credentials::new();
+        only_password.set(CredentialKind::XauthPassword, SecretString::from("nova"));
+        only_password.save(&store, &p, &none).expect("save");
+        let loaded = Credentials::load(&store, &p, &none).expect("load");
+        let value = |kind| loaded.get(kind).map(|v| v.expose_secret().to_owned());
+        assert_eq!(
+            value(CredentialKind::XauthPassword).as_deref(),
+            Some("nova")
+        );
+        assert_eq!(value(CredentialKind::Psk).as_deref(), Some("psk-falsa"));
+        assert_eq!(loaded.xauth_user(), Some("usuario.exemplo"));
     }
 }

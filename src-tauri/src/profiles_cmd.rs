@@ -16,7 +16,7 @@ use ikebox_core::profiles::{
     DnsSettings, Profile, ProfileError, ProfileStore, SwanctlImport, SwanctlImportOptions,
     detect_legacy, import_legacy, import_swanctl, parse_profile, read_profile_file, to_json,
 };
-use ikebox_core::secrets::{Credentials, KeyringStore};
+use ikebox_core::secrets::{AskStore, Credentials, KeyringStore};
 use ikebox_core::{tr, trf};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -355,6 +355,11 @@ pub async fn delete_profile(profile_id: String, forget_credentials: bool) -> Res
             Credentials::forget(&keyring, &profile)?;
         }
         store.delete(&profile_id)?;
+        // The profile is gone either way: a leftover choice only matters to a
+        // new profile with the same id, which would ask more, not less.
+        if let Err(e) = AskStore::open_default().and_then(|ask| ask.remove(&profile_id)) {
+            tracing::warn!("{e}");
+        }
         Ok(())
     })
     .await

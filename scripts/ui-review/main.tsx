@@ -144,6 +144,7 @@ const editorDraft = {
   dpdDelaySecs: 30,
 };
 
+const typed = ['psk', 'xauthUser', 'xauthPassword'];
 const hasProfiles = scenario !== 'first-use';
 const componentState =
   scenario === 'first-use' ? 'notInstalled' : scenario === 'outdated' ? 'outdated' : 'ready';
@@ -163,18 +164,20 @@ mockIPC(
       case 'app_info':
         return { version: '1.0.0', engineImage: L('embedded', 'embutido') };
       case 'credentials_status':
-        if (scenario === 'credentials-cert') {
-          return { required: ['clientCertificate'], stored: [], maskedUser: null, keyringAvailable: true, clientCertificate: null };
-        }
-        return scenario === 'credentials'
-          ? { required: ['psk', 'xauthUser', 'xauthPassword'], stored: [], maskedUser: null, keyringAvailable: true, clientCertificate: null }
-          : {
-              required: ['psk', 'xauthUser', 'xauthPassword'],
-              stored: ['psk', 'xauthUser', 'xauthPassword'],
-              maskedUser: 'us***er',
-              keyringAvailable: true,
-              clientCertificate: null,
-            };
+        return {
+          required: scenario === 'credentials-cert' ? ['clientCertificate'] : typed,
+          stored:
+            scenario === 'credentials' || scenario === 'credentials-cert'
+              ? []
+              : scenario === 'credentials-ask' || scenario === 'credentials-edit-ask'
+                ? ['psk', 'xauthUser']
+                : typed,
+          askEveryTime:
+            scenario === 'credentials-ask' || scenario === 'credentials-edit-ask' ? ['xauthPassword'] : [],
+          maskedUser: 'us***er',
+          keyringAvailable: true,
+          clientCertificate: null,
+        };
       case 'choose_p12_file':
         return { token: 'p12-0', fileName: 'fulana-de-tal.p12' };
       case 'connect':
@@ -261,6 +264,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
 // holds the load event until this script calls /__release).
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const click = (selector: string) => (document.querySelector(selector) as HTMLElement | null)?.click();
+const connectButton = 'section.hero > div > div:last-child > button:first-child';
 const navTo = (index: number) =>
   (document.querySelectorAll('nav button')[index] as HTMLElement | undefined)?.click();
 
@@ -269,10 +273,11 @@ async function play() {
   if (
     scenario === 'credentials' ||
     scenario === 'credentials-cert' ||
+    scenario === 'credentials-ask' ||
     scenario === 'error' ||
     scenario === 'connecting'
   ) {
-    click('section.hero > div > button');
+    click(connectButton);
     if (scenario === 'credentials-cert') {
       await sleep(200);
       (document.querySelector('[role="dialog"] fieldset button') as HTMLElement | null)?.click();
@@ -281,6 +286,9 @@ async function play() {
       await sleep(100);
       await emit('session-update', { kind: 'preparing', step: L('starting the engine', 'subindo o engine') });
     }
+  }
+  if (scenario === 'credentials-edit' || scenario === 'credentials-edit-ask') {
+    click(`${connectButton} + button`);
   }
   if (scenario === 'connected') {
     for (const line of logLines) await emit('session-update', { kind: 'log', line });

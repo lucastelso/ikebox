@@ -78,13 +78,25 @@ the profile; only whoever runs the gateway can change them.
 **To disconnect:** the **Disconnect** button (or the tray icon). Closing the
 window does not disconnect.
 
+### Your password changed?
+
+Click the **key** next to **Connect** (or on the VPN, in **Profiles**), type
+only the new password and choose **Save and connect**. A blank field keeps
+what is stored, and the new password replaces the old one only if the VPN
+accepts it. **Save** stores it without connecting.
+
+In the same place, **Ask every time** under a field makes Ikebox ask for it
+at every connection instead of storing it: only the password, for example,
+or only the PSK.
+
 ---
 
 ## Something went wrong?
 
 | Message | What to do |
 |---|---|
-| "Wrong XAuth username or password" | Click **Enter credentials** in the alert and type them again |
+| "Wrong XAuth username or password" | Click **Enter credentials** and type only what is wrong |
+| "The gateway got the XAuth username and password but did not confirm them" | Your password is probably wrong or expired. Check it before trying again: repeated attempts may lock the account |
 | "The gateway rejected phase 1 authentication" | The group PSK is wrong: **Enter credentials** and type it again |
 | "The gateway did not answer" | Check your internet connection. Some networks (hotels, mobile) block VPNs |
 | "UDP ports 500/4500 in use" | Another IPsec VPN is on; turn it off first |

@@ -161,6 +161,22 @@ impl From<CredentialKind> for CredentialField {
     }
 }
 
+impl CredentialField {
+    /// The typed credential behind the field (`None` for certificates).
+    #[must_use]
+    pub fn typed_kind(self) -> Option<CredentialKind> {
+        match self {
+            Self::Psk => Some(CredentialKind::Psk),
+            Self::XauthUser => Some(CredentialKind::XauthUser),
+            Self::XauthPassword => Some(CredentialKind::XauthPassword),
+            Self::EapIdentity => Some(CredentialKind::EapIdentity),
+            Self::EapPassword => Some(CredentialKind::EapPassword),
+            Self::TokenPin => Some(CredentialKind::TokenPin),
+            Self::ClientCertificate | Self::TokenCertificate => None,
+        }
+    }
+}
+
 /// What is shown of a client certificate (nothing secret).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -197,6 +213,9 @@ pub struct CredentialsStatus {
     pub required: Vec<CredentialField>,
     /// Fields already in the keyring.
     pub stored: Vec<CredentialField>,
+    /// Fields asked at every connection by the person's choice (ADR-0034):
+    /// never stored.
+    pub ask_every_time: Vec<CredentialField>,
     /// Stored username (XAuth or EAP), masked (e.g. `us***lo`).
     pub masked_user: Option<String>,
     /// Is the system keyring available ("remember" possible)?

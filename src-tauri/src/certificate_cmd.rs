@@ -9,7 +9,9 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ikebox_core::profiles::ProfileStore;
-use ikebox_core::secrets::{ClientCertificate, Credentials, KeyringStore, MAX_PKCS12_BYTES};
+use ikebox_core::secrets::{
+    AskStore, ClientCertificate, Credentials, KeyringStore, MAX_PKCS12_BYTES,
+};
 use ikebox_core::{tr, trf};
 use serde::Serialize;
 use specta::Type;
@@ -164,9 +166,10 @@ pub async fn import_client_certificate(
             )
         })?);
         let cert = ClientCertificate::from_pkcs12(&data, &password).map_err(profile_error)?;
-        let mut creds = Credentials::load(&store, &profile)?;
+        let ask = AskStore::open_default()?.load(&profile)?;
+        let mut creds = Credentials::load(&store, &profile, &ask)?;
         creds.set_client_certificate(&cert);
-        creds.save(&store, &profile)?;
+        creds.save(&store, &profile, &ask)?;
         Ok(ClientCertSummary::from(cert.info()))
     })
     .await?;

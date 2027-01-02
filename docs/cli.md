@@ -76,13 +76,14 @@ ikebox-cli connect vpn                              # Ctrl+C disconnects
 | `profiles import-legacy <file> [--format pcf\|vpnc\|networkmanager\|ipsec-conf\|forticlient] [--conn] [--id] [--name] [--dns IP]... [--domain D]... [--use-received-dns] [--output file] [--force]` | Creates the profile from another client's file (Cisco `.pcf`, vpnc, NetworkManager, `ipsec.conf`, FortiClient XML). The format is detected when not given; passwords in the file are skipped without being read ([profiles.md](profiles.md#importing-from-other-vpn-clients)) |
 | `profiles import-swanctl <swanctl.conf> [--id] [--name] [--dns IP]... [--domain D]... [--use-received-dns] [--output file] [--force]` | Creates the profile from an existing `swanctl.conf`. Skips the `secrets` section without reading it and does not copy the XAuth username |
 | `profiles validate <file>` | Validates without importing and lists the problems field by field; a valid profile also gets its security level ([profiles.md](profiles.md#security-level)) |
-| `profiles delete <id>` | Removes the profile (the credentials stay in the keyring) |
+| `profiles delete <id>` | Removes the profile and its `secrets ask` choice (the credentials stay in the keyring) |
 | `profiles path` | Shows the profiles directory |
-| `secrets set <id> [--credentials-stdin]` | Asks for (passwords without echo) and stores the credentials in the keyring. Enter keeps the current value |
+| `secrets set <id> [--credentials-stdin]` | Asks for (passwords without echo) and stores the credentials in the keyring. Enter keeps the current value: to change only the password, press Enter on the others. What is asked every time (`secrets ask`) is skipped |
 | `secrets import-p12 <id> <file> [--password-stdin]` | Imports your certificate (`.p12`/`.pfx`, modern or old) into the keyring: the private key and the certificate. The file's password is asked (or read from the first line of standard input) and never stored |
 | `secrets token-list [--module <file>]` | Lists the certificates on the connected smartcards and tokens, with their key ids (no PIN needed). The module defaults to p11-kit's proxy, or OpenSC ([ADR-0029](adr/0029-smartcards-and-tokens.md)) |
 | `secrets token-use <id> [--module <file>] [--id <hex>]` | For a profile whose certificate is on a smartcard or token (`"token": true`): chooses the certificate and stores the choice in the keyring (the certificate and where the key is; never the PIN) |
-| `secrets status <id>` | Shows what is stored, without revealing values; the username is masked, and a client certificate shows its key type and how many days it is still valid |
+| `secrets ask <id> <credential>...` | Chooses what is asked at every connection: `psk`, `xauth-user`, `xauth-password`, `eap-identity`, `eap-password`. They leave the keyring at once and are never stored, not even with `--remember` ([ADR-0034](adr/0034-edit-credentials-and-ask-every-time.md)). It replaces the previous choice; `secrets ask <id> --none` clears it |
+| `secrets status <id>` | Shows what is stored and what is asked every time, without revealing values; the username is masked, and a client certificate shows its key type and how many days it is still valid |
 | `secrets forget <id>` | Deletes the credentials from the keyring |
 | `connect <id>` | Connects in the foreground. **Ctrl+C disconnects.** Tunnel drops and recoveries show up on screen |
 | `connect <id> --detach` | Connects and returns to the terminal; the tunnel stays up |
@@ -100,7 +101,8 @@ ikebox-cli connect vpn                              # Ctrl+C disconnects
 
 Lookup order in `connect`:
 
-1. the system keyring (`secrets set`, or `--remember`);
+1. the system keyring (`secrets set`, or `--remember`), except what
+   `secrets ask` marked;
 2. whatever is missing, it asks in the terminal;
 3. with `--credentials-stdin`, it reads `key=value` lines from standard input.
    The keys are `psk`, `xauth-user` and `xauth-password`, for a profile
@@ -156,6 +158,7 @@ missing.
 |---|---|
 | "the gateway rejected phase 1 authentication" | The group PSK and `auth.local_id` (FortiGate/Cisco: `keyid:<group>`) |
 | "wrong XAuth username or password" | `secrets set <id>` |
+| "the gateway got the XAuth username and password but did not confirm them" | Usually a wrong or expired password: `secrets set <id>`. Check it before trying again, as repeated attempts may lock the account |
 | "the gateway accepted none of the phase 1 proposals" | `ike.proposals` |
 | "the gateway accepted none of the phase 2 proposals" | `child.esp_proposals` (algorithms and DH/PFS group) |
 | "the gateway rejected the requested networks" | `child.remote_ts`/`local_ts` |

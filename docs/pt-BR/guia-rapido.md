@@ -76,13 +76,25 @@ abrir o perfil; só quem administra o gateway pode mudá-los.
 **Para desconectar:** botão **Desconectar** (ou pelo ícone na bandeja).
 Fechar a janela não desconecta.
 
+### A sua senha mudou?
+
+Clique na **chave** ao lado de **Conectar** (ou na da VPN, em **Perfis**),
+digite só a senha nova e escolha **Salvar e conectar**. Um campo em branco
+mantém o que está guardado, e a senha nova só substitui a antiga se a VPN a
+aceitar. **Salvar** guarda sem conectar.
+
+No mesmo lugar, **Perguntar sempre**, abaixo de um campo, faz o Ikebox
+pedi-lo a cada conexão em vez de guardá-lo: só a senha, por exemplo, ou só a
+PSK.
+
 ---
 
 ## Deu erro?
 
 | Mensagem | O que fazer |
 |---|---|
-| "Usuário ou senha XAuth incorretos" | Clique em **Informar credenciais** no aviso e digite de novo |
+| "Usuário ou senha XAuth incorretos" | Clique em **Informar credenciais** e digite só o que está errado |
+| "O gateway recebeu o usuário e a senha XAuth, mas não os confirmou" | A sua senha deve estar errada ou vencida. Confira antes de tentar de novo: repetir pode bloquear a conta |
 | "O gateway recusou a autenticação da fase 1" | A PSK do grupo está errada: **Informar credenciais** e digite de novo |
 | "O gateway não respondeu" | Confira a sua internet. Algumas redes (hotel, celular) bloqueiam VPN |
 | "Portas UDP 500/4500 em uso" | Outra VPN IPsec está ligada; desligue-a antes |
