@@ -55,6 +55,13 @@ if [[ ! -f $engine || $engine_patches != "$expected_patches" ]]; then
     native-engine/build.sh "$strongswan"
 fi
 
+# The release also carries the engine's corresponding source: if Alpine moved
+# OpenSSL or musl, say so now and not after the build.
+if ! scripts/release-sources.sh --check; then
+    [[ $ref != "v$version" ]] || die "the corresponding source of the engine is not the recorded one"
+    echo "warning: a release could not be made from this engine" >&2
+fi
+
 rust=$(git show "$commit:rust-toolchain.toml" | awk -F'"' '/^channel/ {print $2}')
 image="ikebox-release:rust$rust-$(sha256sum packaging/release/Dockerfile | cut -c1-12)"
 if ! docker image inspect "$image" >/dev/null 2>&1; then

@@ -2746,3 +2746,19 @@ had also looked like a network problem.
 - A worktree inside `target/` cannot run the interface tests: the Vite
   configuration ignores every path with `target/` in it ("Cannot find module
   '/src/test/setup.ts'"). They ran in a worktree elsewhere.
+- **The first release run stopped after the build**, before any signature:
+  `release-sources.sh` got an HTTP 418 from one of the download servers.
+  Running it again would have hidden a worse problem: it collected OpenSSL
+  3.5.9-r0 and musl 1.2.6-r3, while the engine, whose builder follows
+  Alpine, had 3.5.10-r0 and 1.2.6-r5. The corresponding source of a GPL
+  binary has to be that binary's.
+  - The script now compares its versions with the engine's `BUILDINFO` and
+    with the `pkgver`/`pkgrel` of the aports commits, retries downloads, and
+    names the address that fails. `build-release.sh` checks it before
+    building, and the weekly run collects the sources too.
+  - Alpine's packaging comes from its GitHub mirror by commit, so git checks
+    the content; the archive from its GitLab was not checked against
+    anything.
+  - The sources archive of 1.1.0 has the same flaw, smaller: Alpine's
+    packaging of OpenSSL 3.5.9-r0 for an engine with 3.5.9-r1.
+  - The network component CI built was the one built here, byte for byte.

@@ -11,10 +11,10 @@ license texts come from its own source tarball at build time), it contains:
 The texts were taken from the upstream source tarballs of those versions,
 checked when they were added:
 
-- `openssl-3.5.9.tar.gz`, SHA-256
-  `603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a`, good
+- `openssl-3.5.10.tar.gz`, SHA-256
+  `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`, good
   signature from key `C46ED3F2CBEFDA1FDAADA44264ED7B1DCCE71CB2` (OpenSSL,
-  `openssl@openssl.org`), checked on 2026-11-18;
+  `openssl@openssl.org`), checked on 2027-01-02;
 - `musl-1.2.6.tar.gz`, SHA-256
   `d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a`, good
   signature from key `836489290BB6B70F99FFDA0556BCDB593020450F` (musl libc).

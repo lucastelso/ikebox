@@ -1,7 +1,7 @@
 # OpenSSL compiled by the host build (native-engine/build.sh --host) when the
-# host has no static OpenSSL for musl (ADR-0032). It is the same upstream
-# release as the builder's Alpine package (openssl-libs-static 3.5.9), whose
-# license text is in licenses/openssl/: change both together.
+# host has no static OpenSSL for musl (ADR-0032). The builder's Alpine package
+# (openssl-libs-static) may be a newer patch release, as it follows Alpine's
+# security updates; the license text in licenses/openssl/ covers both.
 # version  url-of-the-tarball  sha256-of-the-tarball
 # Checked on 2026-11-25 together with the official signature (url + ".asc"):
 # signing subkey C46ED3F2CBEFDA1FDAADA44264ED7B1DCCE71CB2 of OpenSSL's release

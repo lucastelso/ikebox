@@ -48,17 +48,17 @@ corresponding source of the embedded engine (`scripts/release-sources.sh`).
 - **Use:** statically linked into charon (`openssl` plugin: RSA, ECDSA, the
   MODP and ECP DH groups; ADR-0027). Until 0.9.0, GMP did the MODP groups
   and RSA.
-- **Corresponding source code:** OpenSSL 3.5.9 as packaged by Alpine
-  (`3.5.9-r0`, recorded in `BUILDINFO`): the upstream release
+- **Corresponding source code:** OpenSSL 3.5.10 as packaged by Alpine
+  (`3.5.10-r0`, recorded in `BUILDINFO`): the upstream release
   (<https://openssl-library.org/>) and Alpine's packaging at aports commit
-  [`29b9ec24`](https://gitlab.alpinelinux.org/alpine/aports/-/tree/29b9ec24b1b5b39aeef51fa2a044210e2ec5258e/main/openssl),
+  [`cfb6d670`](https://gitlab.alpinelinux.org/alpine/aports/-/tree/cfb6d6707229d0229667025f983ba271d3c02bec/main/openssl),
   both in the release's sources archive. To rebuild, use
   `native-engine/build.sh`.
 - **Engines built on a host** (`native-engine/build.sh --host`, ADR-0032),
   not the project's packages: they record their own OpenSSL and musl in
   `BUILDINFO`. When the toolchain has no static OpenSSL, it is the upstream
-  release pinned in `native-engine/openssl.txt` (3.5.9, the same as the
-  builder's), compiled unchanged.
+  release pinned in `native-engine/openssl.txt` (3.5.9), compiled
+  unchanged.
 
 ### musl libc
 
@@ -67,9 +67,9 @@ corresponding source of the embedded engine (`scripts/release-sources.sh`).
   `native-engine/licenses/`).
 - **Use:** the C library of charon, statically linked (ADR-0020).
 - **Corresponding source code:** musl 1.2.6 as packaged by Alpine
-  (`1.2.6-r3`, recorded in `BUILDINFO`): the upstream release
+  (`1.2.6-r5`, recorded in `BUILDINFO`): the upstream release
   (<https://musl.libc.org/>) and Alpine's packaging at aports commit
-  [`8f79d393`](https://gitlab.alpinelinux.org/alpine/aports/-/tree/8f79d39391b46d6dbf1800fb68b8212a21d5ee2e/main/musl),
+  [`440576df`](https://gitlab.alpinelinux.org/alpine/aports/-/tree/440576dfec0247bbf8648a7403ee55780f5d821d/main/musl),
   both in the release's sources archive.
 
 ## Desktop app
