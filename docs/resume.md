@@ -6,12 +6,13 @@
 
 ## Where we are
 
-- **Ikebox 1.2.0 is being released** (steps 68 to 71): the stored credentials
-  can be edited and each one asked at every connection
+- **Ikebox 1.2.0 is published** (2027-01-02, steps 68 to 73), at
+  [github.com/lucastelso/ikebox/releases](https://github.com/lucastelso/ikebox/releases):
+  the stored credentials can be edited and each one asked at every connection
   ([ADR-0034](adr/0034-edit-credentials-and-ask-every-time.md)), and a
-  gateway that goes silent after a wrong password is explained. The latest
-  published release is **1.1.0** (2026-11-26), at
-  [github.com/lucastelso/ikebox/releases](https://github.com/lucastelso/ikebox/releases).
+  gateway that goes silent after a wrong password is explained. The licenses
+  of what the packages carry were reviewed
+  ([ADR-0035](adr/0035-no-code-the-gpl-cannot-carry.md)).
 - **Programs behind us:** the post-0.2.0 program, the program to 1.0.0 and
   the [program to 1.1.0](roadmap.md#program-to-110-decided-on-2026-11-25)
   (phases 0 to 4, steps 63 to 66).

@@ -2795,3 +2795,25 @@ had also looked like a network problem.
 - Collecting the source showed that the AppImage's Kerberos library was three
   security updates behind: it came with the pinned Ubuntu image, and the
   build installed packages without upgrading those. It upgrades them now.
+
+### Step 73: 1.2.0 published
+
+- The gate ran again, because the engine and the AppImage had changed: every
+  suite of step 71 green, the same network component built twice, and the
+  1.1.0 packages upgraded on the seven distributions, first with a local
+  build and then with the signed packages. The engine and the network
+  component built by CI were the ones built here, byte for byte.
+- `v1.2.0` pointed to the commit whose run had failed, and the repository's
+  rule for release tags (no deletion, never moved) refused to recreate it, as
+  it should. The maintainer allowed disabling the rule for the seconds the
+  exchange took: nothing had been published from that tag. A tag that had a
+  release would mean a new version instead.
+- The draft, checked before publishing: signatures, hashes, attestations bound
+  to the tag and the commit, no private data, 97 source packages for the
+  AppImage.
+- **The 1.1.0 page** has a notice recommending 1.2.0, with the attribution the
+  `des` plugin asks for, and `ikebox-1.1.0-sources-corrected.tar`: the engine's
+  source with Alpine's packaging of OpenSSL 3.5.9-r1. Its signed files did not
+  change.
+- `verify-release.sh` needs the AppImage to be executable, and a downloaded
+  one is not: `chmod +x` a copy first.

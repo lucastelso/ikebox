@@ -409,7 +409,8 @@ loosening how credentials are kept.
 | 0 | CI and release build working again (`field-offset`, AppImage plugin, Tauri CLI) | ✅ (step 68) |
 | 1 | A gateway that goes silent after the password is explained | ✅ (step 69) |
 | 2 | [ADR-0034](adr/0034-edit-credentials-and-ask-every-time.md): edit the credentials, ask every time | ✅ (step 70) |
-| 3 | Release 1.2.0 | in progress |
+| 3 | [ADR-0035](adr/0035-no-code-the-gpl-cannot-carry.md): the licenses of the engine and of the AppImage reviewed, before the launch | ✅ (step 72) |
+| 4 | Release 1.2.0 | ✅ (step 73) |
 
 ## After 1.0
 
