@@ -52,7 +52,11 @@ archive the OpenSSL release with Alpine's packaging.
 
 **Updated in 1.2.0 (2027-01-02):** the terms of the des plugin, listed above
 as "permissive", do not allow distribution under the GPL. The plugin is out
-of the engine, and the build refuses such code (ADR-0035).
+of the engine, and the build refuses such code (ADR-0035). The AppImage
+carries the texts of the licenses of its libraries (LGPL and GPL, from
+Ubuntu's packages) and of the AppImage runtime, and each release attaches
+their source too (`scripts/appimage-sources.sh`): until then it was neither
+attached nor offered.
 
 ## Consequences
 

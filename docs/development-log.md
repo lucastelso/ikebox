@@ -2782,3 +2782,16 @@ had also looked like a network problem.
 - A rehearsal of the release failed because strongSwan's server did not
   answer, and the build blamed the SHA-256 of a file that was not there.
   Downloads are retried now, and the error names the address.
+- **The AppImage had a gap of its own:** it carries libraries of about 95
+  Ubuntu source packages, most under the LGPL, without the texts of those
+  licenses and without their source or an offer of it. Now it has the texts,
+  and `scripts/appimage-sources.sh` collects the source, from the list of
+  packages the build writes by looking inside the AppImage. The build stops
+  if a file has no known package or a package has no notice.
+- On the way: `linuxdeploy-plugin-appimage`, pinned itself, downloaded the
+  AppImage **runtime** from a moving tag at every build. That executable, the
+  first thing to run when the AppImage opens, is now a dated release pinned
+  by hash, and the build checks that it is the one used.
+- Collecting the source showed that the AppImage's Kerberos library was three
+  security updates behind: it came with the pinned Ubuntu image, and the
+  build installed packages without upgrading those. It upgrades them now.

@@ -9,8 +9,9 @@
 #   stay out, and no path of your computer gets into the binaries.
 # - The embedded strongSwan comes from native-engine/dist/ (built here, with
 #   the source checked by SHA-256 + GPG, if it does not exist yet).
-# - Output: target/release-artifacts/<version>/ with the three packages and
-#   SHA256SUMS, after being checked by scripts/verify-release.sh and scanned
+# - Output: target/release-artifacts/<version>/ with the three packages,
+#   SHA256SUMS and appimage-packages.txt (the Ubuntu packages inside the
+#   AppImage, for scripts/appimage-sources.sh), after being checked by scripts/verify-release.sh and scanned
 #   by scripts/check-private.sh --artifacts (private data, on the host).
 #   Built from anything that is not the version tag (HEAD, a commit), the
 #   output goes to target/release-artifacts/<version>-dev-<commit>/: a test
@@ -102,6 +103,14 @@ git archive --format=tar "$commit" |
                 echo "Tauri downloaded tools that are not pinned in the image: $extra" >&2
                 exit 1
             fi
+            echo "==> checking the AppImage runtime and listing the packages inside"
+            runtime=$(target/release/bundle/appimage/*.AppImage --appimage-version 2>&1)
+            [[ $runtime == *"$("$LDAI_RUNTIME_FILE" --appimage-version 2>&1)"* ]] || {
+                echo "the AppImage does not have the runtime pinned in the image: $runtime" >&2
+                exit 1
+            }
+            scripts/appimage-packages.sh target/release/bundle/appimage/*.AppImage \
+                >/out/appimage-packages.txt
             cp target/release/bundle/appimage/*.AppImage \
                target/release/bundle/deb/*.deb \
                target/release/bundle/rpm/*.rpm /out/

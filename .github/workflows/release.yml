@@ -50,16 +50,17 @@ jobs:
         run: scripts/build-release.sh "$REF"
       - name: The network component is reproducible
         run: scripts/check-reproducible.sh HEAD
-      - name: Collect the packages and the engine's corresponding source
+      - name: Collect the packages and the corresponding source (engine, AppImage)
         id: collect
         run: |
           set -euo pipefail
           built=$(find target/release-artifacts -mindepth 1 -maxdepth 1 -type d | head -n 1)
           version=$(sed -n 's/^\[workspace.package\]//;/^version *= *"/{s/.*"\(.*\)"/\1/p;q}' Cargo.toml)
           scripts/release-sources.sh "$version"
+          scripts/appimage-sources.sh "$version" "$built/appimage-packages.txt"
           mkdir dist
           cp "$built"/*.AppImage "$built"/*.deb "$built"/*.rpm dist/
-          cp "target/release-sources/$version/ikebox-$version-sources.tar" dist/
+          cp "target/release-sources/$version"/ikebox-"$version"-{sources,appimage-sources}.tar dist/
           echo "version=$version" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

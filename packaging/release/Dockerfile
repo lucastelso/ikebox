@@ -18,7 +18,10 @@ ARG NODE_VERSION=24.18.0
 ARG NODE_SHA256=55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742
 
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# The upgrade is for what the pinned base image already has: some of it goes
+# into the AppImage (krb5, for one), and would stay without Ubuntu's security
+# updates until the digest above changed.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         build-essential ca-certificates cpio curl file git pkg-config rpm2cpio xz-utils \
         libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
         libxdo-dev libssl-dev libdbus-1-dev \
@@ -77,6 +80,21 @@ RUN set -eu; \
     echo "bd9521cd5ff3ca351fecb78cd9b236a4e37b3621014ac05cac0c2d767ffa0474  linuxdeploy-07333c6-x86_64.AppImage" | sha256sum -c -; \
     chmod 0755 ./*; \
     sha256sum ./* >/etc/ikebox-tauri-tools.sha256
+
+# The runtime: the executable at the start of the AppImage that mounts the
+# rest. Left to itself, the plugin above downloads it at every bundle from a
+# moving "continuous" tag; here it is a dated release, and build-release.sh
+# checks that it is the one used. Its GPG signature was checked when pinning
+# (AppImage type 2 runtime, key 570C77ACEA40C0F1B758902CBF96CCA56490F695).
+# When it changes, update packaging/release/appimage-runtime-notices.txt and
+# the sources in scripts/appimage-sources.sh.
+ENV LDAI_RUNTIME_FILE=/opt/appimage-runtime/runtime-x86_64
+RUN set -eu; \
+    mkdir -p /opt/appimage-runtime; \
+    curl --proto '=https' --tlsv1.2 -fsSL -o "$LDAI_RUNTIME_FILE" \
+        https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64; \
+    echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $LDAI_RUNTIME_FILE" | sha256sum -c -; \
+    chmod 0755 "$LDAI_RUNTIME_FILE"
 
 # linuxdeploy (used by Tauri for the AppImage) is an AppImage itself: without
 # FUSE in the container, it extracts itself and runs.

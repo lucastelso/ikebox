@@ -86,8 +86,8 @@ git push origin vX.Y.Z           # by name: never --tags, --all or --mirror
    (`scripts/build-release.sh`: the network component against its own
    `SHA256SUMS`, the security patches of the engine, the glibc limit, one
    version everywhere, and a scan for the runner's home path and hostname),
-   the reproducibility check of the network component, and the engine's
-   corresponding source;
+   the reproducibility check of the network component, and the corresponding
+   source of the engine and of the libraries in the AppImage;
 2. **sign:** waits for your approval (**Review deployments**); signs the
    `.rpm` and `SHA256SUMS` and checks both with the public key;
 3. **publish:** attestations (public repository) and a **draft** release.
@@ -136,6 +136,7 @@ before 1.0 were made and how the draft is compared:
 ```bash
 npm run release:build -- vX.Y.Z      # or: scripts/build-release.sh vX.Y.Z
 scripts/release-sources.sh X.Y.Z     # the engine's corresponding source
+scripts/appimage-sources.sh X.Y.Z target/release-artifacts/X.Y.Z/appimage-packages.txt
 ```
 
 The builder follows Alpine's security revisions of OpenSSL and musl, and
@@ -150,6 +151,14 @@ native-engine/build.sh 6.1.0 && scripts/release-sources.sh --check
 If it complains, update the versions, hashes and aports commits in that
 script, `native-engine/licenses/` and `THIRD_PARTY_NOTICES.md`. A rehearsal
 (**Actions → Release → Run workflow**) runs every step before the signature.
+
+The libraries in the AppImage come from Ubuntu's packages, in the versions of
+the day the build image was made, and Ubuntu's archive keeps only the latest
+update of each one. CI always makes a new image; here, if
+`appimage-sources.sh` says that a version is gone, build the image again
+without the cache (`docker build --no-cache`, as `build-release.sh` names it)
+and then the packages. If a new library arrives without its license text, the
+build stops and says what to add to `scripts/stage-licenses.sh`.
 
 - It runs in an **Ubuntu 22.04** container (`packaging/release/Dockerfile`,
   every download pinned by SHA-256), so the AppImage works on distributions
@@ -176,10 +185,11 @@ release):
 | `ikebox_X.Y.Z_amd64.deb` | Ubuntu, Debian, Mint |
 | `ikebox-X.Y.Z-1.x86_64.rpm` | Fedora, openSUSE, RHEL 10 |
 | `SHA256SUMS` | Checking the downloads |
+| `appimage-packages.txt` | `scripts/appimage-sources.sh` (not published on its own) |
 
 Signing by hand, with the signing key on this computer:
 `RELEASE_GPG_FINGERPRINT=<subkey> scripts/sign-release.sh <dir>` (the
-sources archive must be in the directory too).
+two sources archives must be in the directory too).
 
 The compatibility matrix runs weekly in CI (`weekly.yml`); by hand:
 

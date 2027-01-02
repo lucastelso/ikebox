@@ -61,8 +61,11 @@ jobs:
         run: scripts/check-reproducible.sh HEAD
       - name: Packages from main
         run: scripts/build-release.sh HEAD
-      - name: The engine's corresponding source matches it and can be downloaded
-        run: scripts/release-sources.sh 0.0.0
+      - name: The corresponding source (engine, AppImage) matches and can be downloaded
+        run: >-
+          scripts/release-sources.sh 0.0.0 &&
+          scripts/appimage-sources.sh 0.0.0 target/release-artifacts/*/appimage-packages.txt &&
+          rm -rf target/release-sources
       - name: The engine with real systemd and polkit on the seven distributions
         run: npm run test:compat
       - name: The packages installed, updated from the latest release, and removed

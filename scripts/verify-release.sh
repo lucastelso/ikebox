@@ -114,6 +114,15 @@ version=$(sed -n 's/^version=//p' "$work/appimage/squashfs-root/usr/lib/ikebox/n
     fail "the package names do not all carry version $version (Cargo.toml and tauri.conf.json differ?)"
 ok "one version: $version in the component and in the three packages"
 licenses_ok "$work/appimage/squashfs-root" "AppImage"
+# The libraries it bundles: the texts their notices refer to (the notices
+# themselves are checked by scripts/appimage-packages.sh, in the build image).
+share="$work/appimage/squashfs-root/usr/share"
+for text in common-licenses/GPL-2 common-licenses/GPL-3 common-licenses/LGPL-2 \
+    common-licenses/LGPL-2.1 common-licenses/LGPL-3 doc/appimage-runtime/copyright \
+    doc/libwebkit2gtk-4.1-0/copyright; do
+    [[ -s $share/$text ]] || fail "AppImage: license text missing: usr/share/$text"
+done
+ok "AppImage: GPL and LGPL texts, and the notices of its runtime and libraries"
 # Every ELF file inside it, not only the app: the bundled libraries
 # (WebKitGTK, among others) are what require the newest glibc.
 glibc=$(find "$work/appimage/squashfs-root" -type f -exec sh -c \
