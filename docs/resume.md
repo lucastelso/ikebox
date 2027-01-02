@@ -16,7 +16,7 @@
   the [program to 1.1.0](roadmap.md#program-to-110-decided-on-2026-11-25)
   (phases 0 to 4, steps 63 to 66).
 - **Held back on purpose:** `@tauri-apps/cli` stays at 2.12.6 (step 68). The
-  Dependabot pull requests #35, #38, #39, #40 and #43 are open and wait for
+  Dependabot pull requests #35, #38, #40, #43 and #46 are open and wait for
   after the release, as do strongSwan 6.2.0 (#27) and OpenSSL 3.5.10 in the
   host build (#28).
 - **Next:** nothing else is planned. Candidates are in

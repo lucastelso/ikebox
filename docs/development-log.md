@@ -2728,3 +2728,21 @@ had also looked like a network problem.
     the top of the screen would have named the wrong VPN.
 - `test:docker` covers the promise of "Save and connect": a wrong password
   leaves the stored one in place, and the right one replaces it.
+
+### Step 71: the 1.2.0 release gate
+
+- On the release commit, all green: `npm run check`, `test:engine`,
+  `test:docker`, `test:cli`, `test:native`, `test:systemd`, `test:modes`,
+  `test:packaging`, `test:compat` (seven distributions), `test:engine-host`
+  (Fedora, Ubuntu, Arch), `test:cli-only` and `check-reproducible.sh`.
+- A build of the three packages, with no tool downloaded and no private data
+  inside, upgraded the published 1.1.0 ones on the seven distributions, with
+  the network component still managed by the package.
+- The suites ran in three parallel groups, after `test:native`, which
+  rewrites the engine the others use: about 15 minutes instead of 30.
+  `test:engine`, `test:docker`, `test:cli` and `test:engine-host` share the
+  computer's ports, and `test:modes`, `test:systemd` and `test:compat` share
+  container names: each of those groups runs in order.
+- A worktree inside `target/` cannot run the interface tests: the Vite
+  configuration ignores every path with `target/` in it ("Cannot find module
+  '/src/test/setup.ts'"). They ran in a worktree elsewhere.
