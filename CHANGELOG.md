@@ -42,6 +42,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked releases.
 - `field-offset` 0.3.8 replaces a yanked release (0.3.6), which reaches the
   app only through GTK.
+- The embedded engine has OpenSSL 3.5.10 and musl 1.2.6-r5, with Alpine's
+  security updates (1.1.0 had 3.5.9-r1 and 1.2.6-r3). The corresponding
+  source attached to the release is now checked against the engine.
 
 ### Changed
 

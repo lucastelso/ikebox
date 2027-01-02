@@ -138,6 +138,19 @@ npm run release:build -- vX.Y.Z      # or: scripts/build-release.sh vX.Y.Z
 scripts/release-sources.sh X.Y.Z     # the engine's corresponding source
 ```
 
+The builder follows Alpine's security revisions of OpenSSL and musl, and
+`release-sources.sh` refuses an engine whose versions are not the ones it
+records. **Before tagging**, with a fresh builder image:
+
+```bash
+docker build -q --no-cache -t ikebox-engine-builder:local native-engine/build
+native-engine/build.sh 6.1.0 && scripts/release-sources.sh --check
+```
+
+If it complains, update the versions, hashes and aports commits in that
+script, `native-engine/licenses/` and `THIRD_PARTY_NOTICES.md`. A rehearsal
+(**Actions → Release → Run workflow**) runs every step before the signature.
+
 - It runs in an **Ubuntu 22.04** container (`packaging/release/Dockerfile`,
   every download pinned by SHA-256), so the AppImage works on distributions
   with glibc 2.35 or newer and the `.deb` declares Ubuntu/Debian library
