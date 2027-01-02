@@ -23,6 +23,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and RUSTSEC-2026-0659 (a stack overflow on deeply nested input among
   them). Ikebox parses JSON from its own processes and the user's profiles.
   `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked releases.
+- `field-offset` 0.3.8 replaces a yanked release (0.3.6), which reaches the
+  app only through GTK.
 
 ### Changed
 
