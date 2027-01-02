@@ -188,6 +188,23 @@ traffic
 ok "full tunnel (0.0.0.0/1 + 128.0.0.0/1, gateway via eth0), ESP in UDP, phase 2 without DH"
 disconnect
 
+step "Old gateways: phase 1 with 3DES and with single DES (ADR-0035)"
+# Both come from OpenSSL in the engine; the messages of phase 1, XAuth and
+# mode config are many cipher blocks long, in both directions.
+for cipher in 3des des; do
+    connect "v1-$cipher" "$XAUTH" gateway="$gw" version=1 method=psk-xauth \
+        ike="$cipher-sha1-modp1024" esp=aes256-sha256 remote_ts=192.0.2.0/24
+    expect_ike 1 Main
+    text=$(sas)
+    [[ $text =~ [[:space:]]${cipher^^}_CBC/HMAC_SHA1_96/ ]] ||
+        fail "phase 1 is not encrypted with ${cipher^^}"
+    expect_vip yes
+    expect_esp native none
+    traffic
+    disconnect
+done
+ok "phase 1 with 3DES and with DES: XAuth, virtual IP and traffic"
+
 step "Profile schema 2 (authentication rounds), XAuth password as a one-time code"
 connect v1-main-xauth-v2 "$XAUTH" gateway="$gw" version=1 method=psk-xauth schema=2 otp=yes \
     ike=aes256-sha256-modp2048 esp=aes256-sha256-modp2048 remote_ts=192.0.2.0/24

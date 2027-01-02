@@ -46,6 +46,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   security updates (1.1.0 had 3.5.9-r1 and 1.2.6-r3). The corresponding
   source attached to the release is now checked against the engine.
 
+### Licensing
+
+- **strongSwan's `des` plugin is no longer in the engine**
+  ([ADR-0035](docs/adr/0035-no-code-the-gpl-cannot-carry.md)): its license
+  (SSLeay, with an advertising clause) does not allow distribution under the
+  GPL. DES and 3DES, for old gateways and for EAP-MSCHAPv2, come from OpenSSL
+  now, and every algorithm is still there. The engine's license folder gains
+  the notices of strongSwan's MIT, BSD and RSA files, and the build refuses
+  code with such terms.
+
 ### Changed
 
 - The Docker client library (`bollard`) moves to 0.22, together with the

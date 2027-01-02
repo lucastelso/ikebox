@@ -1,7 +1,9 @@
 # Licenses of what the engine links statically
 
 The embedded engine is one static executable. Besides strongSwan (whose
-license texts come from its own source tarball at build time), it contains:
+license texts come from its own source tarball at build time, with the
+notices of its MIT, BSD and RSA files in `NOTICES.txt`, ADR-0035), it
+contains:
 
 | Component | Version | License | Files here |
 |---|---|---|---|

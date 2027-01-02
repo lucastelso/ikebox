@@ -15,22 +15,40 @@ corresponding source of the embedded engine (`scripts/release-sources.sh`).
 
 ### strongSwan
 
-- **License:** GPL-2.0-or-later, with an exception for combining with LGPL
-  libraries and OpenSSL. The des, md4 and md5 plugins have their own
-  permissive terms. The full texts go in the engine package, in
-  `opt/ikebox/engine/share/licenses/strongswan/`.
+- **License:** GPL-2.0-or-later; the engine is distributed under version 3
+  (see OpenSSL below). The full texts go in the engine package, in
+  `opt/ikebox/engine/share/licenses/strongswan/`, with `NOTICES.txt`: the
+  notices of the compiled files that also came under MIT, BSD or RSA Data
+  Security terms. The des plugin, whose license the GPL cannot carry, is not
+  part of the engine (ADR-0035).
+- The md4 and md5 plugins are derived from the RSA Data Security, Inc. MD4
+  and MD5 Message-Digest Algorithms.
 - **Corresponding source code:**
   - the official tarball at <https://download.strongswan.org/>, with the
     version and SHA-256 pinned in `native-engine/versions.txt` and the GPG
     signature checked in the build (key in `native-engine/keys/`);
-  - **two modifications** by Ikebox, in `native-engine/patches/`:
+  - **five modifications** by Ikebox, in `native-engine/patches/`, under the
+    project's license (GPL-3.0-or-later):
     - `0001-vici-forced-updown-if-id.patch` (2026-11-16) changes
       `src/libcharon/plugins/vici/vici_config.c` so that charon ignores the
       `updown` and the `if_id` sent by the VICI client when
       `charon.plugins.vici.force_updown`/`force_if_id` are set (ADR-0019);
     - `0002-vici-no-credential-paths.patch` (2026-11-17) changes
       `vici_config.c` and `vici_authority.c` so that, in that same mode, the
-      VICI client cannot name a certificate by file path or token.
+      VICI client cannot name a certificate by file path or token;
+    - `0003-openssl-no-legacy-provider-algorithms.patch` (2026-11-18, changed
+      on 2027-01-02) changes
+      `src/libstrongswan/plugins/openssl/openssl_plugin.c` so that the plugin
+      does not announce algorithms that a static OpenSSL cannot run
+      (ADR-0027);
+    - `0004-vici-agent-keys.patch` (2026-11-18) changes
+      `src/libcharon/plugins/vici/vici_cred.c` and, in
+      `src/libstrongswan/plugins/agent/`, `agent_plugin.c` and
+      `agent_private_key.c`, so that charon can use a key held by the
+      person's own process (ADR-0029);
+    - `0005-openssl-single-des-from-libcrypto.patch` (2027-01-02) changes
+      `openssl_plugin.c` and `openssl_crypter.c`, in the same directory, to
+      provide single DES with OpenSSL's own functions (ADR-0035).
 
     The build applies the patches over the official tarball and records the
     SHA-256 of each one in the package `BUILDINFO`;
@@ -46,7 +64,7 @@ corresponding source of the embedded engine (`scripts/release-sources.sh`).
   version 3 terms that strongSwan's "or later" allows, which Apache-2.0 is
   compatible with (ADR-0027).
 - **Use:** statically linked into charon (`openssl` plugin: RSA, ECDSA, the
-  MODP and ECP DH groups; ADR-0027). Until 0.9.0, GMP did the MODP groups
+  MODP and ECP DH groups, 3DES and DES; ADR-0027, ADR-0035). Until 0.9.0, GMP did the MODP groups
   and RSA.
 - **Corresponding source code:** OpenSSL 3.5.10 as packaged by Alpine
   (`3.5.10-r0`, recorded in `BUILDINFO`): the upstream release

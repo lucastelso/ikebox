@@ -55,6 +55,9 @@ cloud gateways. The maintainer put ECDSA in the scope of 1.0.
 - The license of the combination: strongSwan's license carries an OpenSSL
   exception, and its "or later" allows GPL version 3, compatible with
   Apache-2.0.
+- **Updated in 1.2.0 (2027-01-02):** single DES and 3DES come from OpenSSL
+  too, through patch `0005`: the license of strongSwan's des plugin does not
+  fit in the GPL (ADR-0035). MD4 stays in strongSwan's md4 plugin.
 
 ## Alternatives considered
 

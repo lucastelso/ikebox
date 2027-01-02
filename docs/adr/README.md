@@ -44,6 +44,7 @@ English in 0.2.0.
 | [0032](0032-engine-build-without-docker.md) | The engine builds without Docker too (static musl only) | Accepted |
 | [0033](0033-cli-only-and-servers.md) | A CLI-only build, and an opt-in polkit rule for servers | Accepted |
 | [0034](0034-edit-credentials-and-ask-every-time.md) | Editing the stored credentials, and asking for some every time | Accepted |
+| [0035](0035-no-code-the-gpl-cannot-carry.md) | No code in the engine that the GPL cannot carry (single DES from OpenSSL) | Accepted |
 
 Template for new ADRs: copy an existing one and keep the sections
 **Context · Decision · Consequences · Alternatives considered**.
