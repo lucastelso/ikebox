@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitMessage } from './ErrorBanner';
+import { isCredentialError, splitMessage } from './ErrorBanner';
 
 describe('splitMessage', () => {
   it('separates what happened from what to do', () => {
@@ -19,5 +19,23 @@ describe('splitMessage', () => {
       next: null,
     });
     expect(splitMessage(': nothing before')).toEqual({ what: ': nothing before', next: null });
+  });
+});
+
+describe('isCredentialError', () => {
+  it('goes by the kind of error, not by its text', () => {
+    const error = (
+      kind: 'credentials' | 'missingCredentials' | 'negotiation',
+      message: string,
+    ) => ({
+      kind,
+      message,
+      details: [],
+    });
+    expect(isCredentialError(error('credentials', 'Wrong username or password (EAP)'))).toBe(true);
+    expect(isCredentialError(error('missingCredentials', ''))).toBe(true);
+    expect(
+      isCredentialError(error('negotiation', 'The gateway accepted none of the phase 1 proposals')),
+    ).toBe(false);
   });
 });

@@ -11,9 +11,10 @@
 #   - IKEv1 aggressive mode + group PSK only;
 #   - IKEv2 + PSK (gateway identity, PFS on rekey, full tunnel, no VIP);
 #
-# each with or without forced NAT-T (ESP in UDP) and PFS; and seven failures
+# each with or without forced NAT-T (ESP in UDP) and PFS; and the failures
 # that must end with the right diagnosis and a clean computer (wrong PSK,
-# gateway identity, proposals, networks, virtual IP required). IKEv1
+# gateway identity, proposals, networks, virtual IP required, a gateway that
+# goes silent after the XAuth password or never answers). IKEv1
 # aggressive mode + group PSK + XAuth, the original mode, is in
 # npm run test:systemd.
 #

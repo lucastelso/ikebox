@@ -7,6 +7,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A wrong password no longer looks like a network problem.** A gateway may
+  just go silent after it gets the XAuth username and password, instead of
+  refusing them. Ikebox now says that the password is probably wrong or
+  expired, and offers to enter the credentials again.
+- "Enter credentials" is offered by the kind of error, no longer by words in
+  its text: it was missing after a wrong EAP password, and showed up after an
+  error about phase 1 proposals, which no credential fixes.
+
 ### Security
 
 - `serde_json` 1.0.157, which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650

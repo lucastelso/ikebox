@@ -178,6 +178,25 @@ start_gateway() {
     printf '%s\n' "$ip"
 }
 
+# start_silent_gateway NAME GATEWAY_IP: a relay in front of a test gateway that
+# goes silent after the XAuth reply (tests/modes/silent_gateway.py); prints
+# its IP. It runs in the image of the test computer, which has python3.
+start_silent_gateway() {
+    local name=$1 _
+    docker run -d --name "$name" --network "$NET" --security-opt label=disable \
+        -v "$repo/tests/modes/silent_gateway.py:/silent_gateway.py:ro" \
+        --entrypoint python3 "$HOST_IMAGE" -I /silent_gateway.py "$2" >/dev/null
+    for _ in $(seq 1 100); do
+        if grep -q 'ready' < <(docker logs "$name" 2>&1); then
+            docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name"
+            return 0
+        fi
+        sleep 0.1
+    done
+    docker logs "$name" 2>&1 | tail -n 20 >&2
+    fail "the silent gateway did not start"
+}
+
 main() {
     step "Prerequisites"
     if [[ -f "$HOME/.cargo/env" ]]; then
@@ -238,6 +257,11 @@ main() {
             gw_ip=$(start_gateway "$GW-mode-$mode" "$mode.conf")
             mode_gateways+=("$mode=$gw_ip")
         done
+        # IKEv1 aggressive + XAuth (the gateway of the other suite), behind a
+        # relay that never lets the XAuth verdict through.
+        gw_ip=$(start_gateway "$GW-mode-aggr-xauth")
+        gw_ip=$(start_silent_gateway "$GW-mode-silent" "$gw_ip")
+        mode_gateways+=("silent-xauth=$gw_ip")
         gw_ip="${mode_gateways[*]}"
     else
         gw_ip=$(start_gateway "$GW")
